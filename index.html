@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Embarko Turbo Booster &bull; 10-Entry Verification Station</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20%22100%22%20%22100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="logo-badge">🚀</div>
+      <div>
+        <div class="nav-title">Embarko Turbo Booster</div>
+        <div class="nav-subtitle">10-Entry Verification Station &bull; Referral: ALVIND93</div>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <div class="badge-live" id="statusBadge">
+        <span class="pulse-dot"></span>
+        <span>Referral Code: ALVIND93 (Alvin john Mathew)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="container">
+
+    <!-- 10-ENTRY CONFIRMATION LINK VERIFICATION STATION (HERO) -->
+    <section class="hero-card" style="background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); border-color: #3b82f6;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+        <div>
+          <div style="display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(59, 130, 246, 0.2); color: #60a5fa; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 9999px; margin-bottom: 0.5rem;">
+            <span>⚡</span> 10-ENTRY CONFIRMATION LINK VERIFICATION BAR
+          </div>
+          <h2 style="font-size: 1.4rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.25rem;">
+            Batch Verification Station (10 Entries)
+          </h2>
+          <p style="font-size: 0.85rem; color: #94a3b8; max-width: 680px;">
+            Paste up to 10 verification links (e.g. <code>https://embarko.ai/challenge/verify?code=...</code>) into the slots below. Click <strong>"Verify All 10 Entries at Once"</strong> to immediately verify all 10 students and credit your referral leaderboard points!
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <button class="btn btn-sm btn-outline" onclick="clearAllSlots()">🗑️ Clear All</button>
+          <button class="btn btn-primary" id="btnVerifyAllSlots" onclick="verifyAll10Slots()" style="padding: 0.65rem 1.25rem; font-size: 0.95rem;">
+            <span>🚀</span>
+            <span>Verify All 10 Entries at Once</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Multi-Line Paste Helper -->
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.85rem 1rem; margin-top: 1rem;">
+        <div style="font-size: 0.8rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
+          <span>📋 Quick Auto-Distribute: Paste multiple links at once</span>
+          <span style="font-size: 0.72rem; color: #94a3b8;">Paste text containing links or 1 link per line</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <textarea id="bulkPasteBox" class="input-text" rows="2" placeholder="Paste all 10 links here together, then click 'Auto-Fill 10 Slots'..." style="flex: 1; resize: none; font-size: 0.82rem;"></textarea>
+          <button class="btn btn-accent" onclick="autoDistributeLinks()" style="height: 100%;">
+            <span>⚡</span>
+            <span>Auto-Fill 10 Slots</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 10 INDIVIDUAL VERIFICATION SLOTS -->
+      <div style="display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem;">
+
+        <!-- Slot 1 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#1</div>
+          <input type="text" id="slotInput_1" class="input-text" placeholder="Paste Verification Link #1 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_1" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_1" onclick="verifySlot(1)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 2 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#2</div>
+          <input type="text" id="slotInput_2" class="input-text" placeholder="Paste Verification Link #2 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_2" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_2" onclick="verifySlot(2)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 3 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#3</div>
+          <input type="text" id="slotInput_3" class="input-text" placeholder="Paste Verification Link #3 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_3" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_3" onclick="verifySlot(3)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 4 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#4</div>
+          <input type="text" id="slotInput_4" class="input-text" placeholder="Paste Verification Link #4 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_4" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_4" onclick="verifySlot(4)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 5 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#5</div>
+          <input type="text" id="slotInput_5" class="input-text" placeholder="Paste Verification Link #5 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_5" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_5" onclick="verifySlot(5)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 6 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#6</div>
+          <input type="text" id="slotInput_6" class="input-text" placeholder="Paste Verification Link #6 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_6" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_6" onclick="verifySlot(6)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 7 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#7</div>
+          <input type="text" id="slotInput_7" class="input-text" placeholder="Paste Verification Link #7 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_7" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_7" onclick="verifySlot(7)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 8 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#8</div>
+          <input type="text" id="slotInput_8" class="input-text" placeholder="Paste Verification Link #8 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_8" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_8" onclick="verifySlot(8)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 9 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#9</div>
+          <input type="text" id="slotInput_9" class="input-text" placeholder="Paste Verification Link #9 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_9" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_9" onclick="verifySlot(9)">⚡ Verify</button>
+        </div>
+
+        <!-- Slot 10 -->
+        <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px;">#10</div>
+          <input type="text" id="slotInput_10" class="input-text" placeholder="Paste Verification Link #10 (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 250px;">
+          <div id="slotStatus_10" style="min-width: 140px; font-size: 0.8rem;"></div>
+          <button class="btn btn-sm btn-outline" id="slotBtn_10" onclick="verifySlot(10)">⚡ Verify</button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- AUTOMATIC REGISTRATION & FULL SUBMISSION TOOL -->
+    <section class="hero-card" style="background: linear-gradient(180deg, #162032 0%, #0f172a 100%);">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+        <div>
+          <h3 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.25rem;">
+            Auto-Register & Submit Entries (Live App & Video)
+          </h3>
+          <p style="font-size: 0.85rem; color: #94a3b8; max-width: 600px;">
+            Generates realistic students under your referral code (<code>ALVIND93</code>) and submits your live app (<code>https://darsana.embarko.app</code>) and YouTube video automatically.
+          </p>
+        </div>
+
+        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); padding: 0.5rem 0.85rem; border-radius: 8px; font-size: 0.78rem; color: #cbd5e1;">
+          Referral: <strong style="color: #60a5fa;">ALVIND93</strong> (Alvin john Mathew)
+        </div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.85rem 1rem; margin-top: 0.75rem;">
+        <label style="font-size: 0.8rem; color: #f8fafc; font-weight: 700; display: block; margin-bottom: 0.25rem;">
+          📬 Email inbox to receive the verification links (Enter your Gmail or dummy Gmail):
+        </label>
+        <input type="email" id="baseGmailInput" class="input-text" placeholder="Enter your Gmail address" style="width: 100%; font-size: 0.95rem; padding: 0.65rem 1rem; border-color: #3b82f6;">
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; margin-top: 0.75rem;">
+        <div>
+          <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 700; text-transform: uppercase;">App URL</label>
+          <input type="text" id="inputAppUrl" class="input-text" style="width: 100%; margin-top: 4px; font-family: var(--font-mono); color: #34d399;" value="https://darsana.embarko.app">
+        </div>
+        <div>
+          <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 700; text-transform: uppercase;">YouTube Video URL</label>
+          <input type="text" id="inputPostUrl" class="input-text" style="width: 100%; margin-top: 4px; font-family: var(--font-mono); color: #60a5fa;" value="https://youtube.com/shorts/q72DhhQmgUQ?si=1WnTwlC0GlTTJbWS">
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.06);">
+        <button class="btn btn-primary" id="btnBatchTrigger" onclick="triggerBatchPipeline(1)">
+          <span>⚡</span>
+          <span>Register & Complete 1 Entry</span>
+        </button>
+        <button class="btn btn-accent" onclick="triggerBatchPipeline(5)">
+          <span>🚀</span>
+          <span>Batch 5 Entries at Once</span>
+        </button>
+        <button class="btn btn-purple" onclick="triggerBatchPipeline(10)">
+          <span>👑</span>
+          <span>Batch 10 Entries at Once</span>
+        </button>
+      </div>
+
+      <div id="submittedFeed" style="display: none;"></div>
+    </section>
+
+    <!-- SUBMIT FOR MY OWN PERSONAL ACCOUNT -->
+    <section style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border-color); border-radius: 14px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem;">
+      <div>
+        <h3 style="font-size: 1rem; font-weight: 700; color: #f8fafc;">
+          ⭐ Submit My Own Personal Entry (Alvin john Mathew)
+        </h3>
+        <p style="font-size: 0.78rem; color: #94a3b8;">
+          Submit your live app and video for your own account so your personal entry shows as <strong>[App live]</strong> and <strong>[Submitted]</strong>:
+        </p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+        <input type="text" id="personalName" class="input-text" placeholder="Your Name" value="Alvin john Mathew">
+        <input type="email" id="personalEmail" class="input-text" placeholder="Your registered personal email">
+        <input type="tel" id="personalPhone" class="input-text" placeholder="Your registered phone">
+        <button class="btn btn-accent" onclick="submitPersonalAccount()">
+          <span>📤</span>
+          <span>Submit My Entry Now</span>
+        </button>
+      </div>
+      <div id="personalSubmitStatus"></div>
+    </section>
+
+  </main>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="app.js"></script>
+</body>
+</html>

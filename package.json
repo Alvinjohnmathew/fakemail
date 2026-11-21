@@ -1,0 +1,22 @@
+{
+  "name": "fakemail",
+  "version": "1.0.0",
+  "description": "Unlimited Temporary Email & Instant Verification Link Engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js --open",
+    "serve": "node server.js",
+    "cli": "node cli-verifier.js",
+    "cli:auto": "node cli-verifier.js --auto-click"
+  },
+  "keywords": [
+    "tempmail",
+    "fakemail",
+    "disposable-email",
+    "email-verification",
+    "embarko",
+    "otp-detector"
+  ],
+  "author": "Alvin",
+  "license": "MIT"
+}
