@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Embarko Turbo Booster &bull; 10-Entry Verification Station</title>
+  <title>Embarko Turbo Booster &bull; Auto-Verification & Mail Hub</title>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20%22100%22%20%22100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
 </head>
@@ -15,14 +15,20 @@
       <div class="logo-badge">🚀</div>
       <div>
         <div class="nav-title">Embarko Turbo Booster</div>
-        <div class="nav-subtitle">10-Entry Verification Station &bull; Referral: ALVIND93</div>
+        <div class="nav-subtitle">Auto-Verification Station &bull; Referral: ALVIND93</div>
       </div>
     </div>
 
-    <div class="nav-actions">
-      <div class="badge-live" id="statusBadge">
+    <div class="nav-actions" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+      <div class="badge-live" id="clipboardStatusBadge" style="border-color: #10b981;">
         <span class="pulse-dot"></span>
-        <span>Referral Code: ALVIND93 (Alvin john Mathew)</span>
+        <span>Auto-Clipboard: ON</span>
+      </div>
+      <div class="badge-live" id="imapStatusPill">
+        <span>Gmail Monitor: Idle</span>
+      </div>
+      <div class="badge-live" id="statusBadge">
+        <span style="color: #60a5fa; font-weight: 700;">Referral: ALVIND93</span>
       </div>
     </div>
   </header>
@@ -41,11 +47,11 @@
             Batch Verification Station (10 Entries)
           </h2>
           <p style="font-size: 0.85rem; color: #94a3b8; max-width: 680px;">
-            Paste up to 10 verification links (e.g. <code>https://embarko.ai/challenge/verify?code=...</code>) into the slots below. Click <strong>"Verify All 10 Entries at Once"</strong> to immediately verify all 10 students and credit your referral leaderboard points!
+            Slots automatically fill when links are copied from your mail! Click <strong>"Verify All 10 Entries at Once"</strong> to immediately verify all students and credit referral points to <strong>ALVIND93</strong>.
           </p>
         </div>
 
-        <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
           <button class="btn btn-sm btn-outline" onclick="clearAllSlots()">🗑️ Clear All</button>
           <button class="btn btn-primary" id="btnVerifyAllSlots" onclick="verifyAll10Slots()" style="padding: 0.65rem 1.25rem; font-size: 0.95rem;">
             <span>🚀</span>
@@ -61,7 +67,7 @@
           <span style="font-size: 0.72rem; color: #94a3b8;">Paste text containing links or 1 link per line</span>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <textarea id="bulkPasteBox" class="input-text" rows="2" placeholder="Paste all 10 links here together, then click 'Auto-Fill 10 Slots'..." style="flex: 1; resize: none; font-size: 0.82rem;"></textarea>
+          <textarea id="bulkPasteBox" class="input-text" rows="2" placeholder="Paste all links or full email text here together, then click 'Auto-Fill 10 Slots'..." style="flex: 1; resize: none; font-size: 0.82rem;"></textarea>
           <button class="btn btn-accent" onclick="autoDistributeLinks()" style="height: 100%;">
             <span>⚡</span>
             <span>Auto-Fill 10 Slots</span>
@@ -155,57 +161,177 @@
       </div>
     </section>
 
-    <!-- AUTOMATIC REGISTRATION & FULL SUBMISSION TOOL -->
-    <section class="hero-card" style="background: linear-gradient(180deg, #162032 0%, #0f172a 100%);">
+    <!-- AUTOMATIC MAIL & VERIFICATION LINK CAPTURE HUB -->
+    <section class="hero-card" style="background: linear-gradient(180deg, #162032 0%, #0f172a 100%); border-color: #10b981;">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
         <div>
-          <h3 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.25rem;">
-            Auto-Register & Submit Entries (Live App & Video)
-          </h3>
-          <p style="font-size: 0.85rem; color: #94a3b8; max-width: 600px;">
-            Generates realistic students under your referral code (<code>ALVIND93</code>) and submits your live app (<code>https://darsana.embarko.app</code>) and YouTube video automatically.
+          <div style="display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 9999px; margin-bottom: 0.5rem;">
+            <span>📬</span> AUTOMATIC MAIL & LINK CAPTURE ENGINE
+          </div>
+          <h2 style="font-size: 1.35rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.25rem;">
+            Auto-Copy Mail & Links to Software
+          </h2>
+          <p style="font-size: 0.85rem; color: #94a3b8; max-width: 680px;">
+            Automatically detects and copies confirmation links from your mail into this software without manual copy-pasting. Choose your preferred stream method:
           </p>
         </div>
 
-        <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); padding: 0.5rem 0.85rem; border-radius: 8px; font-size: 0.78rem; color: #cbd5e1;">
-          Referral: <strong style="color: #60a5fa;">ALVIND93</strong> (Alvin john Mathew)
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <label class="toggle-label" style="font-weight: 600; color: #cbd5e1;">
+            <input type="checkbox" id="toggleAutoVerify" checked onchange="toggleAutoVerifyIncoming()">
+            <span>⚡ Auto-Verify upon arrival</span>
+          </label>
         </div>
       </div>
 
-      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.85rem 1rem; margin-top: 0.75rem;">
-        <label style="font-size: 0.8rem; color: #f8fafc; font-weight: 700; display: block; margin-bottom: 0.25rem;">
-          📬 Email inbox to receive the verification links (Enter your Gmail or dummy Gmail):
-        </label>
-        <input type="email" id="baseGmailInput" class="input-text" placeholder="Enter your Gmail address" style="width: 100%; font-size: 0.95rem; padding: 0.65rem 1rem; border-color: #3b82f6;">
+      <!-- Capture Mode Tab Buttons -->
+      <div style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--border-color); margin-top: 1rem; padding-bottom: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-sm capture-tab-btn active" id="btnCaptureTab_clipboard" onclick="switchCaptureTab('clipboard')" style="border-bottom: 2px solid #3b82f6; color: #3b82f6;">
+          <span>📋</span>
+          <span>Mode 1: Auto-Clipboard Sync (Gmail / Webmail)</span>
+        </button>
+        <button class="btn btn-sm capture-tab-btn" id="btnCaptureTab_mailbox" onclick="switchCaptureTab('mailbox')" style="color: #94a3b8;">
+          <span>📧</span>
+          <span>Mode 2: Live In-App Mailbox</span>
+        </button>
+        <button class="btn btn-sm capture-tab-btn" id="btnCaptureTab_imap" onclick="switchCaptureTab('imap')" style="color: #94a3b8;">
+          <span>🔒</span>
+          <span>Mode 3: Direct Gmail / IMAP Inbox Sync</span>
+        </button>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; margin-top: 0.75rem;">
-        <div>
-          <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 700; text-transform: uppercase;">App URL</label>
-          <input type="text" id="inputAppUrl" class="input-text" style="width: 100%; margin-top: 4px; font-family: var(--font-mono); color: #34d399;" value="https://darsana.embarko.app">
+      <!-- TAB 1: AUTO-CLIPBOARD SYNC (GMAIL / WEBMAIL STREAMER) -->
+      <div id="captureTab_clipboard" class="capture-tab-content" style="display: block; margin-top: 1rem;">
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div>
+              <h4 style="font-size: 1rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.25rem;">
+                📋 Live Clipboard Auto-Detection
+              </h4>
+              <p style="font-size: 0.82rem; color: #94a3b8; max-width: 620px;">
+                When active, simply <strong>right-click "Copy link address"</strong> or copy any email text in Gmail, Outlook, or browser. As soon as you switch back to this tab, the software automatically captures the link, places it in the slots above, and verifies it!
+              </p>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <label class="toggle-label" style="font-weight: 600; color: #34d399;">
+                <input type="checkbox" id="toggleClipboardSync" checked onchange="toggleClipboardMonitor()">
+                <span>Live Monitor Active</span>
+              </label>
+              <button class="btn btn-primary" onclick="checkClipboardForMail(true)">
+                <span>📋</span>
+                <span>Auto-Paste from Clipboard Now</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="margin-top: 1rem; background: rgba(30, 41, 59, 0.4); border: 1px dashed #3b82f6; border-radius: 8px; padding: 0.85rem; text-align: center; color: #cbd5e1; font-size: 0.82rem;">
+            💡 <em>Tip: You can also press <strong>Ctrl+V</strong> anywhere on this webpage to paste any raw email or link directly!</em>
+          </div>
         </div>
-        <div>
-          <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 700; text-transform: uppercase;">YouTube Video URL</label>
-          <input type="text" id="inputPostUrl" class="input-text" style="width: 100%; margin-top: 4px; font-family: var(--font-mono); color: #60a5fa;" value="https://youtube.com/shorts/q72DhhQmgUQ?si=1WnTwlC0GlTTJbWS">
+      </div>
+
+      <!-- TAB 2: LIVE IN-APP DISPOSABLE MAILBOX -->
+      <div id="captureTab_mailbox" class="capture-tab-content" style="display: none; margin-top: 1rem;">
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div>
+              <h4 style="font-size: 1rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.25rem;">
+                📧 Instant Disposable Mailbox with Auto-Verification
+              </h4>
+              <p style="font-size: 0.82rem; color: #94a3b8;">
+                Receive verification emails directly inside this software. When an email arrives, verification links are extracted and copied automatically!
+              </p>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <button class="btn btn-sm btn-outline" onclick="initLiveMailbox()">
+                <span>🔄</span>
+                <span>Generate New Email</span>
+              </button>
+              <button class="btn btn-sm btn-accent" onclick="copyToClipboard(state.tempEmail, 'Email')">
+                <span>📋</span>
+                <span>Copy Email Address</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="margin-top: 0.85rem; background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <span style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; display: block;">Active Mailbox Address:</span>
+              <span id="tempEmailAddress" style="font-family: var(--font-mono); font-size: 1.05rem; font-weight: 700; color: #60a5fa;">Connecting...</span>
+            </div>
+            <div style="font-size: 0.75rem; color: #34d399; display: flex; align-items: center; gap: 0.35rem;">
+              <span class="pulse-dot"></span>
+              <span>Push Polling (3s)</span>
+            </div>
+          </div>
+
+          <div style="margin-top: 1rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">📬 Incoming Emails Feed</div>
+            <div id="tempMessagesList" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 200px; overflow-y: auto;"></div>
+          </div>
         </div>
       </div>
 
-      <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.06);">
-        <button class="btn btn-primary" id="btnBatchTrigger" onclick="triggerBatchPipeline(1)">
-          <span>⚡</span>
-          <span>Register & Complete 1 Entry</span>
-        </button>
-        <button class="btn btn-accent" onclick="triggerBatchPipeline(5)">
-          <span>🚀</span>
-          <span>Batch 5 Entries at Once</span>
-        </button>
-        <button class="btn btn-purple" onclick="triggerBatchPipeline(10)">
-          <span>👑</span>
-          <span>Batch 10 Entries at Once</span>
-        </button>
+      <!-- TAB 3: DIRECT GMAIL / IMAP INBOX SYNC -->
+      <div id="captureTab_imap" class="capture-tab-content" style="display: none; margin-top: 1rem;">
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
+          <div style="margin-bottom: 0.75rem;">
+            <h4 style="font-size: 1rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.25rem;">
+              🔒 Connect & Sync Directly from Your Gmail Inbox
+            </h4>
+            <p style="font-size: 0.82rem; color: #94a3b8;">
+              Connect via secure IMAP. The software will automatically check your inbox every 5 seconds, extract verification emails, and copy links straight into the station!
+            </p>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; font-weight: 700;">Gmail / Email Address</label>
+              <input type="email" id="imapUser" class="input-text" placeholder="yourname@gmail.com" style="width: 100%; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; font-weight: 700;">Google App Password (16 chars)</label>
+              <input type="password" id="imapPass" class="input-text" placeholder="abcd efgh ijkl mnop" style="width: 100%; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; font-weight: 700;">IMAP Host</label>
+              <input type="text" id="imapHost" class="input-text" value="imap.gmail.com" style="width: 100%; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #94a3b8; font-weight: 700;">Port</label>
+              <input type="text" id="imapPort" class="input-text" value="993" style="width: 100%; margin-top: 4px;">
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; align-items: center; margin-top: 1rem; flex-wrap: wrap;">
+            <button class="btn btn-outline" onclick="fetchImapInbox()">
+              <span>🔍</span>
+              <span>Fetch Latest Emails from Inbox</span>
+            </button>
+            <button class="btn btn-primary" id="btnToggleImap" onclick="toggleImapAutoCheck()">
+              <span>🚀</span>
+              <span>Start Live Auto-Check (Every 5s)</span>
+            </button>
+            <div id="imapStatusText" style="font-size: 0.8rem; color: #94a3b8;"></div>
+          </div>
+
+          <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.75rem;">
+            ℹ️ <em>Note for Gmail: Use a 16-character Google App Password (generated in Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords).</em>
+          </div>
+        </div>
       </div>
 
-      <div id="submittedFeed" style="display: none;"></div>
+      <!-- LIVE CAPTURED ACTIVITY FEED -->
+      <div style="margin-top: 1.25rem; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+          <span style="font-size: 0.85rem; font-weight: 700; color: #cbd5e1;">⚡ Live Captured Links Activity Feed</span>
+          <span style="font-size: 0.72rem; color: #94a3b8;">Automatically populated from Mail, Clipboard & IMAP</span>
+        </div>
+        <div id="capturedActivityFeed" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 220px; overflow-y: auto;"></div>
+      </div>
+
     </section>
 
     <!-- SUBMIT FOR MY OWN PERSONAL ACCOUNT -->
@@ -215,7 +341,7 @@
           ⭐ Submit My Own Personal Entry (Alvin john Mathew)
         </h3>
         <p style="font-size: 0.78rem; color: #94a3b8;">
-          Submit your live app and video for your own account so your personal entry shows as <strong>[App live]</strong> and <strong>[Submitted]</strong>:
+          Submit your live app and video for your own account so your personal entry shows as <strong>[App live]</strong> and <strong>[Submitted]</strong> on the leaderboard:
         </p>
       </div>
 

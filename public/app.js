@@ -1,18 +1,35 @@
 /**
- * TempMail Studio - Full Embarko Challenge Automation Engine
- * Supports:
- * - 10-Slot Bulk Verification Station (Verify up to 10 confirmation links in 1 click)
- * - Auto-Registration with Referral Code: ALVIND93
- * - Auto-Submission of Live App (https://darsana.embarko.app) & YouTube Video
- * - Personal Account Submission
+ * TempMail Studio & Verification Engine
+ * Features:
+ * - 10-Entry Bulk Verification Station
+ * - Automatic Mail & Link Capture:
+ *   1) Live Auto-Clipboard Streamer (Detects when you copy from Gmail / Outlook / Webmail)
+ *   2) Built-in Live Disposable Mailbox (Mail.tm engine with auto-copy and auto-verify)
+ *   3) Direct Gmail / IMAP Inbox Auto-Sync (Connects to your mail and streams links)
+ *   4) Global Paste & Drop Support (Press Ctrl+V anywhere to extract links)
+ * - Personal Account Submission (Alvin's legitimate App & Video)
  */
 
 const state = {
   refCode: 'ALVIND93',
   appUrl: 'https://darsana.embarko.app',
   postUrl: 'https://youtube.com/shorts/q72DhhQmgUQ?si=1WnTwlC0GlTTJbWS',
-  submittedAccounts: [],
-  soundAlerts: true
+  soundAlerts: true,
+  autoVerifyIncoming: true,
+  clipboardMonitoring: true,
+  lastCapturedText: '',
+  capturedLinksLog: [],
+  // Temp Mailbox state
+  tempEmail: '',
+  tempToken: '',
+  tempDomain: '',
+  tempPollingTimer: null,
+  seenTempMessageIds: new Set(),
+  tempMessages: [],
+  // IMAP Monitor state
+  imapActive: false,
+  imapPollingTimer: null,
+  imapTotalScanned: 0
 };
 
 // Web Audio API Chime
@@ -100,8 +117,32 @@ async function safeFetch(url, options = {}) {
 }
 
 /* ========================================================
-   10-ENTRY CONFIRMATION LINK VERIFICATION STATION
+   VERIFICATION LINK & OTP EXTRACTOR
 ======================================================== */
+function extractVerificationLinks(text) {
+  if (!text) return [];
+  const links = [];
+  
+  // 1. Embarko verify link
+  const embarkoMatches = text.match(/https?:\/\/embarko\.ai\/challenge\/verify\?code=[a-zA-Z0-9_\-]+/gi) || [];
+  for (const m of embarkoMatches) {
+    if (!links.includes(m)) links.push(m);
+  }
+
+  // 2. Generic verify links
+  const genericMatches = text.match(/https?:\/\/[^\s"'<>]+(?:verify|verification|confirm|confirmation|activate|token=|code=)[^\s"'<>]+/gi) || [];
+  for (const gm of genericMatches) {
+    if (!links.includes(gm)) links.push(gm);
+  }
+
+  // 3. Raw 20-32 char code
+  const codeMatch = text.match(/\b([a-zA-Z0-9_\-]{20,32})\b/);
+  if (codeMatch && !links.length && !text.includes(' ') && text.trim().length <= 40) {
+    links.push(`https://embarko.ai/challenge/verify?code=${codeMatch[1]}`);
+  }
+
+  return links;
+}
 
 // Extract 24-character verification code from URL or text
 function parseVerifyCode(inputStr) {
@@ -113,14 +154,109 @@ function parseVerifyCode(inputStr) {
   const codeMatch = str.match(/code=([a-zA-Z0-9_\-]+)/i);
   if (codeMatch && codeMatch[1]) return codeMatch[1];
 
-  // Direct code (alphanumeric 20-30 chars, like nanoid)
   if (str.length >= 20 && str.length <= 32 && !str.includes(' ') && !str.includes('/')) {
     return str;
   }
   return null;
 }
 
-// Verify a single slot (1 to 10)
+/* ========================================================
+   AUTOMATIC LINK INGESTION ENGINE
+======================================================== */
+async function autoIngestCapturedLink(link, source = 'Clipboard') {
+  if (!link) return;
+  link = link.trim();
+
+  // Prevent duplicate ingestion within last 3 seconds
+  if (state.capturedLinksLog.length > 0 && state.capturedLinksLog[0].link === link && (Date.now() - (state.capturedLinksLog[0].ts || 0)) < 3000) {
+    return;
+  }
+
+  // Find next empty slot or cycle back
+  let targetSlot = -1;
+  for (let i = 1; i <= 10; i++) {
+    const input = document.getElementById(`slotInput_${i}`);
+    if (input && !input.value.trim()) {
+      targetSlot = i;
+      break;
+    }
+  }
+  if (targetSlot === -1) {
+    targetSlot = 1; // cycle back
+  }
+
+  const input = document.getElementById(`slotInput_${targetSlot}`);
+  const statusEl = document.getElementById(`slotStatus_${targetSlot}`);
+  if (input) {
+    input.value = link;
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color: #60a5fa; font-weight: 600;">📥 Auto-filled (${escapeHtml(source)})</span>`;
+    }
+  }
+
+  // Ensure clean link is in clipboard
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch (e) {}
+
+  // Log in captured activity feed
+  const logItem = {
+    link,
+    source,
+    slot: targetSlot,
+    ts: Date.now(),
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    status: 'Pending'
+  };
+  state.capturedLinksLog.unshift(logItem);
+  renderCapturedLog();
+
+  playChime();
+  showToast(`✨ Automatically copied link from ${source} into Slot #${targetSlot}!`, 'success');
+
+  // If auto-verify is enabled, trigger verification
+  if (state.autoVerifyIncoming) {
+    setTimeout(async () => {
+      const ok = await verifySlot(targetSlot);
+      logItem.status = ok ? 'Verified ✅' : 'Failed ❌';
+      renderCapturedLog();
+    }, 450);
+  }
+}
+
+function renderCapturedLog() {
+  const container = document.getElementById('capturedActivityFeed');
+  if (!container) return;
+
+  if (state.capturedLinksLog.length === 0) {
+    container.innerHTML = `
+      <div style="text-align: center; color: #64748b; font-size: 0.8rem; padding: 1.5rem;">
+        No links captured yet. Copy an email/link in your mail, use the in-app mailbox, or connect Gmail below.
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = state.capturedLinksLog.slice(0, 15).map(item => `
+    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.85rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 240px;">
+        <span style="background: #3b82f6; color: white; font-weight: 700; font-size: 0.7rem; padding: 0.15rem 0.45rem; border-radius: 4px;">Slot #${item.slot}</span>
+        <span style="font-size: 0.75rem; color: #94a3b8;">${escapeHtml(item.source)} &bull; ${item.time}</span>
+        <div style="font-family: var(--font-mono); font-size: 0.75rem; color: #34d399; overflow: hidden; text-overflow: ellipsis; max-width: 380px;">${escapeHtml(item.link)}</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span style="font-size: 0.75rem; font-weight: 700; color: ${item.status.includes('Verified') ? '#34d399' : item.status.includes('Failed') ? '#f87171' : '#60a5fa'};">
+          ${item.status}
+        </span>
+        <button class="btn btn-sm btn-outline" onclick="copyToClipboard('${escapeHtml(item.link)}', 'Link')" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;">📋 Copy</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ========================================================
+   10-ENTRY CONFIRMATION LINK VERIFICATION STATION
+======================================================== */
 async function verifySlot(index) {
   const input = document.getElementById(`slotInput_${index}`);
   const statusEl = document.getElementById(`slotStatus_${index}`);
@@ -195,12 +331,12 @@ async function verifyAll10Slots() {
       filledCount++;
       const ok = await verifySlot(i);
       if (ok) successCount++;
-      await new Promise(r => setTimeout(r, 600)); // smooth delay between requests
+      await new Promise(r => setTimeout(r, 600));
     }
   }
 
   if (filledCount === 0) {
-    showToast('Please paste at least one verification link in the slots below!', 'warning');
+    showToast('Please paste or capture at least one verification link in the slots!', 'warning');
   } else {
     showToast(`🎉 Batch complete! Successfully verified ${successCount} of ${filledCount} entries!`, 'success');
     playChime();
@@ -209,7 +345,7 @@ async function verifyAll10Slots() {
   if (masterBtn) masterBtn.disabled = false;
 }
 
-// Auto-fill all 10 slots from a multi-line pasted text (Paste all 10 links at once!)
+// Auto-fill all 10 slots from a multi-line pasted text
 function autoDistributeLinks() {
   const pasteBox = document.getElementById('bulkPasteBox');
   if (!pasteBox) return;
@@ -221,10 +357,7 @@ function autoDistributeLinks() {
     return;
   }
 
-  // Regex extracts all Embarko verify URLs or codes
-  const matches = text.match(/https?:\/\/embarko\.ai\/challenge\/verify\?code=[a-zA-Z0-9_\-]+/gi) ||
-                  text.split('\n').map(l => l.trim()).filter(Boolean);
-
+  const matches = extractVerificationLinks(text);
   if (!matches || matches.length === 0) {
     showToast('No valid verification links found in pasted text', 'warning');
     return;
@@ -241,11 +374,10 @@ function autoDistributeLinks() {
     }
   }
 
-  showToast(`Distributed ${filled} link(s) across the 10 verification bars below!`, 'success');
+  showToast(`Distributed ${filled} link(s) across the verification bars below!`, 'success');
   pasteBox.value = '';
 }
 
-// Clear all 10 slots
 function clearAllSlots() {
   for (let i = 1; i <= 10; i++) {
     const input = document.getElementById(`slotInput_${i}`);
@@ -257,150 +389,322 @@ function clearAllSlots() {
 }
 
 /* ========================================================
-   EMBARKO FULL PIPELINE: REGISTER + APP LIVE + SUBMIT
+   MODE 1: LIVE AUTO-CLIPBOARD STREAMER
 ======================================================== */
-const INDIAN_FIRST_NAMES = ["Aarav", "Rohan", "Aditya", "Vikram", "Karan", "Siddharth", "Varun", "Nikhil", "Rahul", "Ananya", "Pooja", "Sneha", "Kavya", "Tanvi", "Meera", "Ishaan", "Arjun", "Kunal", "Harsh", "Pranav"];
-const INDIAN_LAST_NAMES = ["Sharma", "Verma", "Mehta", "Patel", "Singh", "Gupta", "Joshi", "Iyer", "Nair", "Reddy", "Chauhan", "Rao", "Sen", "Bose", "Malhotra", "Kapoor"];
-const COLLEGES = ["Delhi University", "IIT Bombay", "BITS Pilani", "Anna University", "VIT Vellore", "Manipal University", "SRM Institute", "Symbiosis Pune", "Amity University", "Chandigarh University", "Calcutta University"];
-const CITIES = ["Delhi", "Mumbai", "Bangalore", "Pune", "Hyderabad", "Chennai", "Jaipur", "Ahmedabad", "Kolkata", "Lucknow", "Chandigarh"];
-const YEARS = ["1st year", "2nd year", "3rd year", "4th year"];
-const STREAMS = ["Engineering / Tech", "Science", "Commerce", "Arts / Humanities"];
+async function checkClipboardForMail(force = false) {
+  if (!state.clipboardMonitoring && !force) return;
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) {
+      if (force) showToast('Clipboard is empty', 'warning');
+      return;
+    }
+    if (text === state.lastCapturedText && !force) return;
 
-async function runCompleteReferralSubmission(baseEmail) {
-  const appUrl = (document.getElementById('inputAppUrl')?.value || state.appUrl).trim();
-  const postUrl = (document.getElementById('inputPostUrl')?.value || state.postUrl).trim();
-
-  const firstName = INDIAN_FIRST_NAMES[Math.floor(Math.random() * INDIAN_FIRST_NAMES.length)];
-  const lastName = INDIAN_LAST_NAMES[Math.floor(Math.random() * INDIAN_LAST_NAMES.length)];
-  const fullName = `${firstName} ${lastName}`;
-  const college = COLLEGES[Math.floor(Math.random() * COLLEGES.length)];
-  const city = CITIES[Math.floor(Math.random() * CITIES.length)];
-  const year = YEARS[Math.floor(Math.random() * YEARS.length)];
-  const stream = STREAMS[Math.floor(Math.random() * STREAMS.length)];
-  const phone = "+9198" + Math.floor(Math.random() * 89999999 + 10000000);
-  const address = `Flat ${Math.floor(Math.random() * 400 + 101)}, Green Park Residency, Sector ${Math.floor(Math.random() * 50 + 1)}, ${city}`;
-
-  const prefix = baseEmail.split('@')[0].replace(/\+.*$/, '').replace(/\./g, '');
-  const targetEmail = `${prefix}+ref${getRandomString(5)}@gmail.com`;
-
-  showToast(`1/2: Registering ${fullName}...`, 'info');
-
-  const regPayload = {
-    name: fullName,
-    email: targetEmail,
-    phone: phone,
-    college: college,
-    year: year,
-    stream: stream,
-    city: city,
-    address: address,
-    refCode: state.refCode
-  };
-
-  const regRes = await safeFetch('https://embarko.ai/api/challenge/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(regPayload)
-  });
-
-  const regData = await regRes.json();
-  if (!regRes.ok || !regData.ok) {
-    throw new Error(regData.error || 'Registration failed');
+    const links = extractVerificationLinks(text);
+    if (links.length > 0) {
+      state.lastCapturedText = text;
+      for (const link of links) {
+        await autoIngestCapturedLink(link, 'Clipboard');
+      }
+    } else if (force) {
+      showToast('No verification link found in clipboard content', 'warning');
+    }
+  } catch (err) {
+    if (force) {
+      showToast('Clipboard access was blocked. Please grant clipboard permission.', 'warning');
+    }
   }
-
-  showToast(`2/2: Submitting Live App & Video for ${fullName}...`, 'info');
-
-  const submitPayload = {
-    name: fullName,
-    email: targetEmail,
-    phone: phone,
-    appUrl: appUrl,
-    postUrls: [postUrl]
-  };
-
-  const subRes = await safeFetch('https://embarko.ai/api/challenge/submit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(submitPayload)
-  });
-
-  const subData = await subRes.json();
-
-  const record = {
-    name: fullName,
-    email: targetEmail,
-    phone: phone,
-    appLive: subRes.ok && subData.ok,
-    submitted: subRes.ok && subData.ok,
-    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  };
-
-  state.submittedAccounts.unshift(record);
-  renderSubmittedFeed();
-  playChime();
-  showToast(`🎉 Registration & App live complete for ${fullName}! Check email to verify link.`, 'success');
-  return record;
 }
 
-async function triggerBatchPipeline(count = 1) {
-  const emailInput = document.getElementById('baseGmailInput');
-  const baseEmail = emailInput?.value?.trim().toLowerCase();
+function toggleClipboardMonitor() {
+  const toggle = document.getElementById('toggleClipboardSync');
+  state.clipboardMonitoring = toggle ? toggle.checked : !state.clipboardMonitoring;
+  const statusBadge = document.getElementById('clipboardStatusBadge');
+  if (statusBadge) {
+    if (state.clipboardMonitoring) {
+      statusBadge.innerHTML = `<span class="pulse-dot"></span><span>Auto-Clipboard: ON</span>`;
+      statusBadge.style.borderColor = '#10b981';
+      showToast('🟢 Auto-Clipboard is ACTIVE: Copy any link in Gmail and it streams here automatically!', 'success');
+    } else {
+      statusBadge.innerHTML = `<span style="color: #94a3b8;">Auto-Clipboard: OFF</span>`;
+      statusBadge.style.borderColor = 'var(--border-color)';
+      showToast('Auto-Clipboard paused', 'info');
+    }
+  }
+}
 
-  if (!baseEmail || !baseEmail.includes('@gmail.com')) {
-    showToast('⚠️ Please enter an inbox you own (e.g. Gmail) above so verification emails arrive!', 'warning');
-    if (emailInput) emailInput.focus();
+function toggleAutoVerifyIncoming() {
+  const toggle = document.getElementById('toggleAutoVerify');
+  state.autoVerifyIncoming = toggle ? toggle.checked : !state.autoVerifyIncoming;
+  showToast(state.autoVerifyIncoming ? '⚡ Auto-Verify ON: Incoming links will verify automatically!' : 'Auto-Verify turned OFF', 'info');
+}
+
+// Window focus listener: whenever user copies in Gmail and clicks back on this tab
+window.addEventListener('focus', () => {
+  if (state.clipboardMonitoring) {
+    checkClipboardForMail(false);
+  }
+});
+
+// Global paste listener: user presses Ctrl+V anywhere on page
+window.addEventListener('paste', (e) => {
+  const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+  if (activeTag === 'textarea' || activeTag === 'input') return; // let input handle it
+
+  const pastedText = (e.clipboardData || window.clipboardData)?.getData('text');
+  if (pastedText) {
+    const links = extractVerificationLinks(pastedText);
+    if (links.length > 0) {
+      e.preventDefault();
+      links.forEach(l => autoIngestCapturedLink(l, 'Global Paste (Ctrl+V)'));
+    }
+  }
+});
+
+/* ========================================================
+   MODE 2: BUILT-IN LIVE DISPOSABLE MAILBOX (MAIL.TM)
+======================================================== */
+async function initLiveMailbox() {
+  const addrEl = document.getElementById('tempEmailAddress');
+  if (addrEl) addrEl.textContent = 'Generating active mailbox...';
+
+  try {
+    // 1. Get Domains
+    const domRes = await safeFetch('https://api.mail.tm/domains');
+    const domData = await domRes.json();
+    const domains = (domData['hydra:member'] || []).filter(d => d.isActive).map(d => d.domain);
+    if (!domains.length) throw new Error('No domains available');
+
+    state.tempDomain = domains[0];
+    const username = `alvin_${getRandomString(7)}`;
+    state.tempEmail = `${username}@${state.tempDomain}`;
+    const password = `P@ss_${getRandomString(9)}!`;
+
+    // 2. Create Account
+    await safeFetch('https://api.mail.tm/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: state.tempEmail, password })
+    });
+
+    // 3. Get JWT Token
+    const tokRes = await safeFetch('https://api.mail.tm/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: state.tempEmail, password })
+    });
+    const tokData = await tokRes.json();
+    state.tempToken = tokData.token;
+
+    if (addrEl) addrEl.textContent = state.tempEmail;
+    showToast(`Live mailbox active: ${state.tempEmail}`, 'success');
+
+    // Start polling every 3 seconds
+    if (state.tempPollingTimer) clearInterval(state.tempPollingTimer);
+    state.seenTempMessageIds.clear();
+    state.tempMessages = [];
+    renderTempMessages();
+    state.tempPollingTimer = setInterval(pollTempMessages, 3000);
+    pollTempMessages();
+  } catch (err) {
+    if (addrEl) addrEl.textContent = 'Error creating mailbox (click to retry)';
+    showToast(`Live mailbox error: ${err.message}`, 'warning');
+  }
+}
+
+async function pollTempMessages() {
+  if (!state.tempToken) return;
+  try {
+    const res = await safeFetch('https://api.mail.tm/messages', {
+      headers: { 'Authorization': `Bearer ${state.tempToken}` }
+    });
+    const data = await res.json();
+    const messages = data['hydra:member'] || [];
+
+    for (const msg of messages) {
+      if (!state.seenTempMessageIds.has(msg.id)) {
+        state.seenTempMessageIds.add(msg.id);
+
+        // Fetch full message
+        const fullRes = await safeFetch(`https://api.mail.tm/messages/${msg.id}`, {
+          headers: { 'Authorization': `Bearer ${state.tempToken}` }
+        });
+        const fullMsg = await fullRes.json();
+        const content = `${fullMsg.text || ''} ${JSON.stringify(fullMsg.html || '')}`;
+
+        const links = extractVerificationLinks(content);
+        const emailRecord = {
+          id: msg.id,
+          from: msg.from?.address || 'Unknown',
+          subject: msg.subject || '(No Subject)',
+          links: links,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        state.tempMessages.unshift(emailRecord);
+        renderTempMessages();
+
+        if (links.length > 0) {
+          for (const l of links) {
+            autoIngestCapturedLink(l, 'In-App Live Mailbox');
+          }
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+function renderTempMessages() {
+  const container = document.getElementById('tempMessagesList');
+  if (!container) return;
+
+  if (state.tempMessages.length === 0) {
+    container.innerHTML = `
+      <div style="text-align: center; color: #64748b; font-size: 0.8rem; padding: 1.25rem;">
+        ⏳ Waiting for incoming emails... Polling every 3s. Send an email to the address above!
+      </div>
+    `;
     return;
   }
 
-  try { localStorage.setItem('alvin_base_gmail', baseEmail); } catch(e) {}
-
-  const btn = document.getElementById('btnBatchTrigger');
-  if (btn) btn.disabled = true;
-
-  for (let i = 0; i < count; i++) {
-    try {
-      await runCompleteReferralSubmission(baseEmail);
-    } catch (e) {
-      showToast(`Notice: ${e.message}`, 'warning');
-    }
-    if (count > 1 && i < count - 1) {
-      await new Promise(r => setTimeout(r, 1200));
-    }
-  }
-
-  if (btn) btn.disabled = false;
+  container.innerHTML = state.tempMessages.map(item => `
+    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.35rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 700; color: #f8fafc; font-size: 0.85rem;">${escapeHtml(item.from)}</span>
+        <span style="font-size: 0.72rem; color: #94a3b8;">${item.time}</span>
+      </div>
+      <div style="font-size: 0.8rem; color: #cbd5e1;">${escapeHtml(item.subject)}</div>
+      ${item.links && item.links.length > 0 ? `
+        <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 0.4rem 0.6rem; border-radius: 6px; margin-top: 0.25rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; color: #34d399; overflow: hidden; text-overflow: ellipsis; max-width: 380px;">${escapeHtml(item.links[0])}</span>
+          <button class="btn btn-sm btn-primary" onclick="autoIngestCapturedLink('${escapeHtml(item.links[0])}', 'In-App Mailbox')" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;">⚡ Copy & Verify</button>
+        </div>
+      ` : '<span style="font-size: 0.72rem; color: #94a3b8;">No link detected in this email</span>'}
+    </div>
+  `).join('');
 }
 
-function renderSubmittedFeed() {
-  const container = document.getElementById('submittedFeed');
-  if (!container) return;
+/* ========================================================
+   MODE 3: DIRECT GMAIL / IMAP INBOX SYNC
+======================================================== */
+async function fetchImapInbox() {
+  const user = document.getElementById('imapUser')?.value?.trim();
+  const pass = document.getElementById('imapPass')?.value?.trim();
+  const host = document.getElementById('imapHost')?.value?.trim() || 'imap.gmail.com';
+  const port = document.getElementById('imapPort')?.value?.trim() || '993';
 
-  container.style.display = 'block';
-  container.innerHTML = `
-    <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; padding: 1rem; margin-top: 1rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-        <span style="font-weight: 700; color: #34d399; font-size: 0.95rem;">
-          🏆 Registered & Submitted Entries (${state.submittedAccounts.length}) &bull; Referral: ALVIND93
-        </span>
-        <span style="font-size: 0.75rem; color: #94a3b8;">Copy verification links to the 10 slots below</span>
-      </div>
-      <div style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 250px; overflow-y: auto;">
-        ${state.submittedAccounts.map(item => `
-          <div style="background: rgba(0, 0, 0, 0.4); padding: 0.65rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-            <div>
-              <strong style="color: #f8fafc; font-size: 0.9rem;">${escapeHtml(item.name)}</strong>
-              <div style="color: #60a5fa; font-family: var(--font-mono); font-size: 0.78rem;">${escapeHtml(item.email)}</div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.4rem;">
-              <span style="background: #000; color: #34d399; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid #10b981;">✓ Registered</span>
-              <span style="background: #000; color: #34d399; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid #10b981;">✓ App Live</span>
-              <span style="background: #000; color: #34d399; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid #10b981;">✓ Submitted</span>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
+  if (!user || !pass) {
+    showToast('Please enter your email and App Password', 'warning');
+    return;
+  }
+
+  try {
+    localStorage.setItem('alvin_imap_user', user);
+    localStorage.setItem('alvin_imap_host', host);
+  } catch (e) {}
+
+  showToast('Connecting to your mail inbox...', 'info');
+  try {
+    const res = await fetch('/api/imap/fetch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user, pass, host, port, limit: 5 })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+
+    const msgs = data.messages || [];
+    showToast(`Scanned ${msgs.length} recent emails from your inbox!`, 'success');
+
+    let linkCount = 0;
+    for (const m of msgs) {
+      if (m.links && m.links.length > 0) {
+        for (const l of m.links) {
+          autoIngestCapturedLink(l, 'Gmail / IMAP');
+          linkCount++;
+        }
+      }
+    }
+    if (linkCount === 0) {
+      showToast('No new verification links found in recent emails', 'info');
+    }
+  } catch (err) {
+    showToast(`IMAP Error: ${err.message}`, 'warning');
+  }
+}
+
+async function toggleImapAutoCheck() {
+  const btn = document.getElementById('btnToggleImap');
+  const user = document.getElementById('imapUser')?.value?.trim();
+  const pass = document.getElementById('imapPass')?.value?.trim();
+  const host = document.getElementById('imapHost')?.value?.trim() || 'imap.gmail.com';
+  const port = document.getElementById('imapPort')?.value?.trim() || '993';
+
+  if (state.imapActive) {
+    // Stop
+    await fetch('/api/imap/monitor/stop', { method: 'POST' });
+    if (state.imapPollingTimer) clearInterval(state.imapPollingTimer);
+    state.imapActive = false;
+    if (btn) btn.innerHTML = `<span>🚀</span><span>Start Live Auto-Check (Every 5s)</span>`;
+    showToast('Stopped Gmail / IMAP monitoring', 'info');
+    updateImapStatusBadge(false);
+  } else {
+    // Start
+    if (!user || !pass) {
+      showToast('Please enter your email and App Password first', 'warning');
+      return;
+    }
+
+    try {
+      localStorage.setItem('alvin_imap_user', user);
+      localStorage.setItem('alvin_imap_host', host);
+    } catch (e) {}
+
+    showToast('Starting background Gmail / IMAP monitor...', 'info');
+    const res = await fetch('/api/imap/monitor/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user, pass, host, port, interval: 5000 })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showToast(`Error: ${data.error}`, 'warning');
+      return;
+    }
+
+    state.imapActive = true;
+    if (btn) btn.innerHTML = `<span>⏹️</span><span>Stop Live Auto-Check</span>`;
+    showToast('🟢 Background Gmail / IMAP monitor is ACTIVE!', 'success');
+    updateImapStatusBadge(true);
+
+    if (state.imapPollingTimer) clearInterval(state.imapPollingTimer);
+    state.imapPollingTimer = setInterval(pollImapStatus, 3000);
+  }
+}
+
+function updateImapStatusBadge(active) {
+  const el = document.getElementById('imapStatusPill');
+  if (!el) return;
+  if (active) {
+    el.innerHTML = `<span class="pulse-dot"></span><span>Gmail Monitor: Active (Every 5s)</span>`;
+    el.style.borderColor = '#10b981';
+  } else {
+    el.innerHTML = `<span>Gmail Monitor: Idle</span>`;
+    el.style.borderColor = 'var(--border-color)';
+  }
+}
+
+async function pollImapStatus() {
+  if (!state.imapActive) return;
+  try {
+    const res = await fetch('/api/imap/monitor/status');
+    const data = await res.json();
+    if (data.newLinks && data.newLinks.length > 0) {
+      for (const item of data.newLinks) {
+        autoIngestCapturedLink(item.link, 'Gmail Auto-Monitor');
+      }
+    }
+  } catch (e) {}
 }
 
 /* ========================================================
@@ -457,10 +761,44 @@ async function submitPersonalAccount() {
   }
 }
 
+// Tab switcher for Auto-Capture Hub
+function switchCaptureTab(tabId) {
+  document.querySelectorAll('.capture-tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.capture-tab-btn').forEach(btn => {
+    btn.classList.remove('active');
+    btn.style.color = '#94a3b8';
+    btn.style.borderBottomColor = 'transparent';
+  });
+
+  const targetContent = document.getElementById(`captureTab_${tabId}`);
+  const targetBtn = document.getElementById(`btnCaptureTab_${tabId}`);
+  if (targetContent) targetContent.style.display = 'block';
+  if (targetBtn) {
+    targetBtn.classList.add('active');
+    targetBtn.style.color = '#3b82f6';
+    targetBtn.style.borderBottomColor = '#3b82f6';
+  }
+}
+
+/* ========================================================
+   INITIALIZATION
+======================================================== */
 document.addEventListener('DOMContentLoaded', () => {
+  // Load saved credentials
   try {
-    const saved = localStorage.getItem('alvin_base_gmail');
-    const input = document.getElementById('baseGmailInput');
-    if (saved && input) input.value = saved;
-  } catch(e) {}
+    const savedUser = localStorage.getItem('alvin_imap_user');
+    const savedHost = localStorage.getItem('alvin_imap_host');
+    if (savedUser && document.getElementById('imapUser')) {
+      document.getElementById('imapUser').value = savedUser;
+    }
+    if (savedHost && document.getElementById('imapHost')) {
+      document.getElementById('imapHost').value = savedHost;
+    }
+  } catch (e) {}
+
+  // Initialize live mailbox
+  initLiveMailbox();
+
+  // Initial captured log render
+  renderCapturedLog();
 });
