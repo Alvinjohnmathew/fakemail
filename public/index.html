@@ -186,13 +186,13 @@
 
       <!-- Capture Mode Tab Buttons -->
       <div style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--border-color); margin-top: 1rem; padding-bottom: 0.5rem; flex-wrap: wrap;">
-        <button class="btn btn-sm capture-tab-btn active" id="btnCaptureTab_mailbox" onclick="switchCaptureTab('mailbox')" style="border-bottom: 2px solid #3b82f6; color: #3b82f6;">
-          <span>📧</span>
-          <span>Mode 1: Unlimited Temp Mailbox (Live Inbox)</span>
-        </button>
-        <button class="btn btn-sm capture-tab-btn" id="btnCaptureTab_clipboard" onclick="switchCaptureTab('clipboard')" style="color: #94a3b8;">
+        <button class="btn btn-sm capture-tab-btn active" id="btnCaptureTab_clipboard" onclick="switchCaptureTab('clipboard')" style="border-bottom: 2px solid #3b82f6; color: #3b82f6;">
           <span>📋</span>
-          <span>Mode 2: Auto-Clipboard Sync (Gmail / Webmail)</span>
+          <span>Mode 1: Auto-Clipboard Sync (Gmail / Webmail)</span>
+        </button>
+        <button class="btn btn-sm capture-tab-btn" id="btnCaptureTab_mailbox" onclick="switchCaptureTab('mailbox')" style="color: #94a3b8;">
+          <span>📧</span>
+          <span>Mode 2: Live In-App Mailbox</span>
         </button>
         <button class="btn btn-sm capture-tab-btn" id="btnCaptureTab_imap" onclick="switchCaptureTab('imap')" style="color: #94a3b8;">
           <span>🔒</span>
@@ -201,7 +201,7 @@
       </div>
 
       <!-- TAB 1: AUTO-CLIPBOARD SYNC (GMAIL / WEBMAIL STREAMER) -->
-      <div id="captureTab_clipboard" class="capture-tab-content" style="display: none; margin-top: 1rem;">
+      <div id="captureTab_clipboard" class="capture-tab-content" style="display: block; margin-top: 1rem;">
         <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
             <div>
@@ -232,20 +232,20 @@
       </div>
 
       <!-- TAB 2: LIVE IN-APP DISPOSABLE MAILBOX -->
-      <div id="captureTab_mailbox" class="capture-tab-content" style="display: block; margin-top: 1rem;">
+      <div id="captureTab_mailbox" class="capture-tab-content" style="display: none; margin-top: 1rem;">
         <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
             <div>
               <h4 style="font-size: 1rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.25rem;">
-                📧 Unlimited Temporary Email Inbox
+                📧 Instant Disposable Mailbox with Auto-Verification
               </h4>
               <p style="font-size: 0.82rem; color: #94a3b8;">
-                Generate unlimited disposable email addresses, read full incoming messages, and click verification links directly or auto-verify them.
+                Receive verification emails directly inside this software. When an email arrives, verification links are extracted and copied automatically!
               </p>
             </div>
 
-            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-              <button class="btn btn-sm btn-primary" onclick="initLiveMailbox(true)">
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <button class="btn btn-sm btn-outline" onclick="initLiveMailbox()">
                 <span>🔄</span>
                 <span>Generate New Email</span>
               </button>
@@ -253,44 +253,23 @@
                 <span>📋</span>
                 <span>Copy Email Address</span>
               </button>
-              <button class="btn btn-sm btn-outline" onclick="pollTempMessages(true)">
-                <span>📥</span>
-                <span>Check Inbox Now</span>
-              </button>
             </div>
           </div>
 
-          <!-- Optional Custom Prefix & Domain Picker -->
-          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.85rem;">
-            <input type="text" id="tempCustomUser" class="input-text" placeholder="Optional custom prefix (leave blank for random)" style="flex: 1; min-width: 220px; font-size: 0.82rem;">
-            <select id="tempDomainSelect" class="select-input" style="min-width: 180px; font-size: 0.82rem;">
-              <option value="">Auto-select domain</option>
-            </select>
-          </div>
-
-          <div style="margin-top: 0.85rem; background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="margin-top: 0.85rem; background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between;">
             <div>
               <span style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; display: block;">Active Mailbox Address:</span>
               <span id="tempEmailAddress" style="font-family: var(--font-mono); font-size: 1.05rem; font-weight: 700; color: #60a5fa;">Connecting...</span>
             </div>
             <div style="font-size: 0.75rem; color: #34d399; display: flex; align-items: center; gap: 0.35rem;">
               <span class="pulse-dot"></span>
-              <span>Live Polling (3s)</span>
+              <span>Push Polling (3s)</span>
             </div>
-          </div>
-
-          <!-- Saved / Unlimited Mailboxes Switcher -->
-          <div style="margin-top: 0.9rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-              <span style="font-size: 0.78rem; font-weight: 700; color: #cbd5e1;">🗂️ My Generated Temporary Emails (<span id="tempMailboxCount">0</span>)</span>
-              <button class="btn btn-sm btn-outline" onclick="clearSavedMailboxes()" style="padding: 0.15rem 0.5rem; font-size: 0.72rem;">Clear History</button>
-            </div>
-            <div id="tempMailboxList" style="display: flex; gap: 0.45rem; flex-wrap: wrap; max-height: 110px; overflow-y: auto;"></div>
           </div>
 
           <div style="margin-top: 1rem;">
-            <div style="font-size: 0.8rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">📬 Incoming Emails & Verification Links</div>
-            <div id="tempMessagesList" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 420px; overflow-y: auto;"></div>
+            <div style="font-size: 0.8rem; font-weight: 700; color: #cbd5e1; margin-bottom: 0.5rem;">📬 Incoming Emails Feed</div>
+            <div id="tempMessagesList" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 200px; overflow-y: auto;"></div>
           </div>
         </div>
       </div>

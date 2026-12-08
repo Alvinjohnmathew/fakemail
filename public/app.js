@@ -10,9 +10,6 @@
  * - Personal Account Submission (Alvin's legitimate App & Video)
  */
 
-const MAILBOXES_STORAGE_KEY = 'fakemail_mailboxes_v1';
-const TEMP_MAIL_PROVIDERS = ['https://api.mail.tm', 'https://api.mail.gw'];
-
 const state = {
   refCode: 'ALVIND93',
   appUrl: 'https://darsana.embarko.app',
@@ -23,14 +20,10 @@ const state = {
   lastCapturedText: '',
   capturedLinksLog: [],
   // Temp Mailbox state
-  mailboxes: [],
-  availableDomains: [],
   tempEmail: '',
   tempToken: '',
   tempDomain: '',
-  tempApiBase: 'https://api.mail.tm',
   tempPollingTimer: null,
-  tempPollingInFlight: false,
   seenTempMessageIds: new Set(),
   tempMessages: [],
   // IMAP Monitor state
@@ -126,80 +119,26 @@ async function safeFetch(url, options = {}) {
 /* ========================================================
    VERIFICATION LINK & OTP EXTRACTOR
 ======================================================== */
-function cleanExtractedUrl(rawUrl) {
-  if (!rawUrl) return '';
-  return rawUrl
-    .replace(/&amp;/gi, '&')
-    .replace(/[.,);'"\]>]+$/, '')
-    .trim();
-}
-
-function isSafeHttpUrl(rawUrl) {
-  if (!rawUrl) return false;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch (e) {
-    return false;
-  }
-}
-
-function extractOtpCode(text) {
-  if (!text) return null;
-  const otpMatch =
-    text.match(/(?:code|otp|pin|verification code)[\s:\-—]+([0-9]{4,8})\b/i) ||
-    text.match(/\b([0-9]{6})\b/);
-  return otpMatch ? otpMatch[1] : null;
-}
-
-function renderSafeTextWithLinks(text) {
-  if (!text) return '';
-  const urlRegex = /https?:\/\/[^\s"'<>]+/gi;
-  let result = '';
-  let lastIndex = 0;
-  let match;
-
-  while ((match = urlRegex.exec(text)) !== null) {
-    result += escapeHtml(text.slice(lastIndex, match.index));
-    const raw = match[0];
-    const clean = cleanExtractedUrl(raw);
-    const trailing = raw.slice(clean.length);
-    if (isSafeHttpUrl(clean)) {
-      result += `<a href="${escapeHtml(clean)}" target="_blank" rel="noopener noreferrer" style="color: #60a5fa; text-decoration: underline; word-break: break-all;">${escapeHtml(clean)}</a>`;
-    } else {
-      result += escapeHtml(clean);
-    }
-    result += escapeHtml(trailing);
-    lastIndex = urlRegex.lastIndex;
-  }
-
-  result += escapeHtml(text.slice(lastIndex));
-  return result.replace(/\r?\n/g, '<br>');
-}
-
 function extractVerificationLinks(text) {
   if (!text) return [];
   const links = [];
-
-  const pushClean = (raw) => {
-    const clean = cleanExtractedUrl(raw);
-    if (clean && isSafeHttpUrl(clean) && !links.includes(clean)) {
-      links.push(clean);
-    }
-  };
-
+  
   // 1. Embarko verify link
   const embarkoMatches = text.match(/https?:\/\/embarko\.ai\/challenge\/verify\?code=[a-zA-Z0-9_\-]+/gi) || [];
-  for (const m of embarkoMatches) pushClean(m);
+  for (const m of embarkoMatches) {
+    if (!links.includes(m)) links.push(m);
+  }
 
-  // 2. Generic verify / confirm / activate links
+  // 2. Generic verify links
   const genericMatches = text.match(/https?:\/\/[^\s"'<>]+(?:verify|verification|confirm|confirmation|activate|token=|code=)[^\s"'<>]+/gi) || [];
-  for (const gm of genericMatches) pushClean(gm);
+  for (const gm of genericMatches) {
+    if (!links.includes(gm)) links.push(gm);
+  }
 
   // 3. Raw 20-32 char code
   const codeMatch = text.match(/\b([a-zA-Z0-9_\-]{20,32})\b/);
   if (codeMatch && !links.length && !text.includes(' ') && text.trim().length <= 40) {
-    pushClean(`https://embarko.ai/challenge/verify?code=${codeMatch[1]}`);
+    links.push(`https://embarko.ai/challenge/verify?code=${codeMatch[1]}`);
   }
 
   return links;
@@ -524,458 +463,125 @@ window.addEventListener('paste', (e) => {
 });
 
 /* ========================================================
-   MODE 2: BUILT-IN UNLIMITED LIVE DISPOSABLE MAILBOX
+   MODE 2: BUILT-IN LIVE DISPOSABLE MAILBOX (MAIL.TM)
 ======================================================== */
-function saveMailboxesToStorage() {
-  try {
-    const trimmed = state.mailboxes.slice(0, 40).map(mb => ({
-      address: mb.address,
-      password: mb.password,
-      token: mb.token,
-      domain: mb.domain,
-      apiBase: mb.apiBase,
-      createdAt: mb.createdAt,
-      seenIds: Array.from(mb.seenIds || []),
-      messages: (mb.messages || []).slice(0, 25)
-    }));
-    localStorage.setItem(MAILBOXES_STORAGE_KEY, JSON.stringify({
-      activeAddress: state.tempEmail,
-      mailboxes: trimmed
-    }));
-  } catch (e) {}
-}
-
-function loadMailboxesFromStorage() {
-  try {
-    const raw = localStorage.getItem(MAILBOXES_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.mailboxes)) return null;
-    state.mailboxes = parsed.mailboxes.map(mb => ({
-      ...mb,
-      apiBase: mb.apiBase || 'https://api.mail.tm',
-      seenIds: new Set(mb.seenIds || []),
-      messages: Array.isArray(mb.messages) ? mb.messages : []
-    }));
-    return parsed.activeAddress || (state.mailboxes[0] ? state.mailboxes[0].address : null);
-  } catch (e) {
-    return null;
-  }
-}
-
-function getActiveMailbox() {
-  return state.mailboxes.find(m => m.address === state.tempEmail) || null;
-}
-
-function syncActiveMailboxPointers(mb) {
-  if (!mb) {
-    state.tempEmail = '';
-    state.tempToken = '';
-    state.tempDomain = '';
-    state.tempApiBase = 'https://api.mail.tm';
-    state.tempMessages = [];
-    state.seenTempMessageIds = new Set();
-    return;
-  }
-  state.tempEmail = mb.address;
-  state.tempToken = mb.token;
-  state.tempDomain = mb.domain;
-  state.tempApiBase = mb.apiBase || 'https://api.mail.tm';
-  state.tempMessages = mb.messages;
-  state.seenTempMessageIds = mb.seenIds;
-}
-
-async function loadAvailableDomains() {
-  const select = document.getElementById('tempDomainSelect');
-  const collected = [];
-
-  for (const apiBase of TEMP_MAIL_PROVIDERS) {
-    try {
-      const domRes = await safeFetch(`${apiBase}/domains`);
-      if (!domRes.ok) continue;
-      const domData = await domRes.json();
-      const active = (domData['hydra:member'] || [])
-        .filter(d => d.isActive && d.domain)
-        .map(d => ({ domain: d.domain, apiBase }));
-      for (const item of active) {
-        if (!collected.some(x => x.domain === item.domain)) {
-          collected.push(item);
-        }
-      }
-      if (collected.length > 0 && apiBase === 'https://api.mail.tm') {
-        break;
-      }
-    } catch (e) {}
-  }
-
-  state.availableDomains = collected;
-
-  if (select) {
-    const current = select.value;
-    select.innerHTML = `<option value="">Auto-select domain (${collected[0]?.domain || 'default'})</option>` +
-      collected.map(d => `<option value="${escapeHtml(d.domain)}">@${escapeHtml(d.domain)}</option>`).join('');
-    if (current && collected.some(d => d.domain === current)) {
-      select.value = current;
-    }
-  }
-
-  return collected;
-}
-
-async function initLiveMailbox(forceNew = false) {
+async function initLiveMailbox() {
   const addrEl = document.getElementById('tempEmailAddress');
-
-  if (!forceNew) {
-    const savedActive = loadMailboxesFromStorage();
-    loadAvailableDomains();
-    if (savedActive && state.mailboxes.length > 0) {
-      selectMailbox(savedActive);
-      return;
-    }
-  }
-
   if (addrEl) addrEl.textContent = 'Generating active mailbox...';
 
   try {
-    let domains = state.availableDomains;
-    if (!domains || domains.length === 0) {
-      domains = await loadAvailableDomains();
-    }
-    if (!domains.length) throw new Error('No active temporary email domains available right now');
+    // 1. Get Domains
+    const domRes = await safeFetch('https://api.mail.tm/domains');
+    const domData = await domRes.json();
+    const domains = (domData['hydra:member'] || []).filter(d => d.isActive).map(d => d.domain);
+    if (!domains.length) throw new Error('No domains available');
 
-    const selectedDomain = document.getElementById('tempDomainSelect')?.value?.trim();
-    const chosen = (selectedDomain && domains.find(d => d.domain === selectedDomain)) || domains[0];
-    const apiBase = chosen.apiBase;
+    state.tempDomain = domains[0];
+    const username = `alvin_${getRandomString(7)}`;
+    state.tempEmail = `${username}@${state.tempDomain}`;
+    const password = `P@ss_${getRandomString(9)}!`;
 
-    const rawPrefix = document.getElementById('tempCustomUser')?.value?.trim().toLowerCase() || '';
-    const cleanPrefix = rawPrefix.replace(/[^a-z0-9._-]/g, '');
-    const username = cleanPrefix || `user_${getRandomString(8)}`;
-    const password = `P@ss_${getRandomString(10)}!`;
-
-    let address = `${username}@${chosen.domain}`;
-    let accRes = await safeFetch(`${apiBase}/accounts`, {
+    // 2. Create Account
+    await safeFetch('https://api.mail.tm/accounts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ address, password })
+      body: JSON.stringify({ address: state.tempEmail, password })
     });
 
-    if (accRes.status === 422) {
-      address = `${username}_${getRandomString(4)}@${chosen.domain}`;
-      accRes = await safeFetch(`${apiBase}/accounts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address, password })
-      });
-    }
-
-    if (!accRes.ok) {
-      const errData = await accRes.json().catch(() => ({}));
-      throw new Error(errData['hydra:description'] || errData.detail || `Account creation failed (HTTP ${accRes.status})`);
-    }
-
-    const tokRes = await safeFetch(`${apiBase}/token`, {
+    // 3. Get JWT Token
+    const tokRes = await safeFetch('https://api.mail.tm/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ address, password })
+      body: JSON.stringify({ address: state.tempEmail, password })
     });
     const tokData = await tokRes.json();
-    if (!tokRes.ok || !tokData.token) {
-      throw new Error(tokData.message || 'Failed to obtain mailbox token');
-    }
-
-    const newMailbox = {
-      address,
-      password,
-      token: tokData.token,
-      domain: chosen.domain,
-      apiBase,
-      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      seenIds: new Set(),
-      messages: []
-    };
-
-    state.mailboxes.unshift(newMailbox);
-    syncActiveMailboxPointers(newMailbox);
-    saveMailboxesToStorage();
+    state.tempToken = tokData.token;
 
     if (addrEl) addrEl.textContent = state.tempEmail;
-    renderMailboxList();
-    renderTempMessages();
-    showToast(`Temporary email ready: ${state.tempEmail}`, 'success');
+    showToast(`Live mailbox active: ${state.tempEmail}`, 'success');
 
-    startMailboxPolling();
+    // Start polling every 3 seconds
+    if (state.tempPollingTimer) clearInterval(state.tempPollingTimer);
+    state.seenTempMessageIds.clear();
+    state.tempMessages = [];
+    renderTempMessages();
+    state.tempPollingTimer = setInterval(pollTempMessages, 3000);
+    pollTempMessages();
   } catch (err) {
-    if (addrEl) addrEl.textContent = 'Error creating mailbox (click Generate New Email to retry)';
+    if (addrEl) addrEl.textContent = 'Error creating mailbox (click to retry)';
     showToast(`Live mailbox error: ${err.message}`, 'warning');
   }
 }
 
-function startMailboxPolling() {
-  if (state.tempPollingTimer) clearInterval(state.tempPollingTimer);
-  state.tempPollingTimer = setInterval(() => pollTempMessages(false), 3000);
-  pollTempMessages(false);
-}
-
-function selectMailbox(address) {
-  const mb = state.mailboxes.find(m => m.address === address);
-  if (!mb) return;
-  syncActiveMailboxPointers(mb);
-  saveMailboxesToStorage();
-
-  const addrEl = document.getElementById('tempEmailAddress');
-  if (addrEl) addrEl.textContent = mb.address;
-
-  renderMailboxList();
-  renderTempMessages();
-  startMailboxPolling();
-}
-
-function selectMailboxByIndex(idx) {
-  const mb = state.mailboxes[idx];
-  if (mb) selectMailbox(mb.address);
-}
-
-function copyMailboxByIndex(idx) {
-  const mb = state.mailboxes[idx];
-  if (mb) copyToClipboard(mb.address, 'Email');
-}
-
-function deleteMailboxByIndex(idx) {
-  const removed = state.mailboxes.splice(idx, 1)[0];
-  if (!removed) return;
-
-  if (removed.address === state.tempEmail) {
-    if (state.mailboxes.length > 0) {
-      selectMailbox(state.mailboxes[0].address);
-      return;
-    } else {
-      syncActiveMailboxPointers(null);
-      saveMailboxesToStorage();
-      renderMailboxList();
-      renderTempMessages();
-      initLiveMailbox(true);
-      return;
-    }
-  }
-
-  saveMailboxesToStorage();
-  renderMailboxList();
-}
-
-function clearSavedMailboxes() {
-  state.mailboxes = [];
-  syncActiveMailboxPointers(null);
-  try { localStorage.removeItem(MAILBOXES_STORAGE_KEY); } catch (e) {}
-  renderMailboxList();
-  renderTempMessages();
-  initLiveMailbox(true);
-}
-
-function renderMailboxList() {
-  const container = document.getElementById('tempMailboxList');
-  const countEl = document.getElementById('tempMailboxCount');
-  if (countEl) countEl.textContent = String(state.mailboxes.length);
-  if (!container) return;
-
-  if (state.mailboxes.length === 0) {
-    container.innerHTML = `<span style="font-size: 0.78rem; color: #64748b;">No generated mailboxes yet.</span>`;
-    return;
-  }
-
-  container.innerHTML = state.mailboxes.map((mb, idx) => {
-    const isActive = mb.address === state.tempEmail;
-    const msgCount = (mb.messages || []).length;
-    return `
-      <div style="display: inline-flex; align-items: center; gap: 0.35rem; background: ${isActive ? 'rgba(59, 130, 246, 0.22)' : 'rgba(30, 41, 59, 0.7)'}; border: 1px solid ${isActive ? '#3b82f6' : 'var(--border-color)'}; border-radius: 9999px; padding: 0.22rem 0.55rem; font-size: 0.76rem;">
-        <button onclick="selectMailboxByIndex(${idx})" style="background: none; border: none; color: ${isActive ? '#93c5fd' : '#cbd5e1'}; font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; font-weight: ${isActive ? '700' : '500'};">
-          ${escapeHtml(mb.address)}
-        </button>
-        <span style="background: ${msgCount > 0 ? '#10b981' : '#334155'}; color: white; font-size: 0.68rem; font-weight: 700; padding: 0.05rem 0.35rem; border-radius: 9999px;">${msgCount}</span>
-        <button onclick="copyMailboxByIndex(${idx})" title="Copy address" style="background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 0.72rem;">📋</button>
-        <button onclick="deleteMailboxByIndex(${idx})" title="Remove" style="background: none; border: none; color: #f87171; cursor: pointer; font-size: 0.72rem;">✕</button>
-      </div>
-    `;
-  }).join('');
-}
-
-async function refreshMailboxToken(mb) {
-  if (!mb || !mb.address || !mb.password) return false;
+async function pollTempMessages() {
+  if (!state.tempToken) return;
   try {
-    const tokRes = await safeFetch(`${mb.apiBase || 'https://api.mail.tm'}/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ address: mb.address, password: mb.password })
+    const res = await safeFetch('https://api.mail.tm/messages', {
+      headers: { 'Authorization': `Bearer ${state.tempToken}` }
     });
-    const tokData = await tokRes.json();
-    if (tokRes.ok && tokData.token) {
-      mb.token = tokData.token;
-      if (mb.address === state.tempEmail) state.tempToken = tokData.token;
-      saveMailboxesToStorage();
-      return true;
-    }
-  } catch (e) {}
-  return false;
-}
-
-async function pollTempMessages(manual = false) {
-  const mb = getActiveMailbox();
-  if (!mb || !mb.token) return;
-  if (state.tempPollingInFlight) return;
-  state.tempPollingInFlight = true;
-  const apiBase = mb.apiBase || 'https://api.mail.tm';
-
-  try {
-    let res = await safeFetch(`${apiBase}/messages`, {
-      headers: { 'Authorization': `Bearer ${mb.token}` }
-    });
-
-    if (res.status === 401) {
-      const refreshed = await refreshMailboxToken(mb);
-      if (!refreshed) return;
-      res = await safeFetch(`${apiBase}/messages`, {
-        headers: { 'Authorization': `Bearer ${mb.token}` }
-      });
-    }
-
-    if (!res.ok) return;
     const data = await res.json();
     const messages = data['hydra:member'] || [];
-    let newCount = 0;
 
     for (const msg of messages) {
-      if (!mb.seenIds.has(msg.id)) {
-        const fullRes = await safeFetch(`${apiBase}/messages/${msg.id}`, {
-          headers: { 'Authorization': `Bearer ${mb.token}` }
-        });
-        if (!fullRes.ok) continue;
-        const fullMsg = await fullRes.json();
-        mb.seenIds.add(msg.id);
-        newCount++;
+      if (!state.seenTempMessageIds.has(msg.id)) {
+        state.seenTempMessageIds.add(msg.id);
 
-        const textBody = fullMsg.text || '';
-        const htmlBody = Array.isArray(fullMsg.html) ? fullMsg.html.join('\n') : (fullMsg.html || '');
-        const content = `${textBody}\n${htmlBody}`;
+        // Fetch full message
+        const fullRes = await safeFetch(`https://api.mail.tm/messages/${msg.id}`, {
+          headers: { 'Authorization': `Bearer ${state.tempToken}` }
+        });
+        const fullMsg = await fullRes.json();
+        const content = `${fullMsg.text || ''} ${JSON.stringify(fullMsg.html || '')}`;
 
         const links = extractVerificationLinks(content);
-        const otp = extractOtpCode(content);
-
         const emailRecord = {
           id: msg.id,
           from: msg.from?.address || 'Unknown',
           subject: msg.subject || '(No Subject)',
-          links,
-          otp,
-          textBody,
-          htmlBody,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          links: links,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         };
-        mb.messages.unshift(emailRecord);
+        state.tempMessages.unshift(emailRecord);
+        renderTempMessages();
 
-        if (links.length > 0 && state.autoVerifyIncoming) {
+        if (links.length > 0) {
           for (const l of links) {
             autoIngestCapturedLink(l, 'In-App Live Mailbox');
           }
-        } else {
-          playChime();
-          showToast(`📬 New email received from ${emailRecord.from}`, 'success');
         }
       }
     }
-
-    if (newCount > 0) {
-      if (mb.address === state.tempEmail) {
-        state.tempMessages = mb.messages;
-      }
-      saveMailboxesToStorage();
-      renderMailboxList();
-      renderTempMessages();
-    } else if (manual) {
-      showToast('Inbox checked — no new emails yet', 'info');
-    }
-  } catch (e) {
-    if (manual) showToast(`Inbox check error: ${e.message}`, 'warning');
-  } finally {
-    state.tempPollingInFlight = false;
-  }
-}
-
-function copyMessageLink(msgIdx, linkIdx) {
-  const link = state.tempMessages[msgIdx]?.links?.[linkIdx];
-  if (link) copyToClipboard(link, 'Verification Link');
-}
-
-function sendMessageLinkToStation(msgIdx, linkIdx) {
-  const link = state.tempMessages[msgIdx]?.links?.[linkIdx];
-  if (link) autoIngestCapturedLink(link, 'In-App Mailbox');
-}
-
-function copyMessageOtp(msgIdx) {
-  const otp = state.tempMessages[msgIdx]?.otp;
-  if (otp) copyToClipboard(otp, 'OTP Code');
+  } catch (e) {}
 }
 
 function renderTempMessages() {
   const container = document.getElementById('tempMessagesList');
   if (!container) return;
 
-  if (!state.tempMessages || state.tempMessages.length === 0) {
+  if (state.tempMessages.length === 0) {
     container.innerHTML = `
-      <div style="text-align: center; color: #64748b; font-size: 0.82rem; padding: 1.5rem;">
-        ⏳ Waiting for incoming emails at <strong style="color: #60a5fa;">${escapeHtml(state.tempEmail || '...')}</strong> — checking every 3s.
+      <div style="text-align: center; color: #64748b; font-size: 0.8rem; padding: 1.25rem;">
+        ⏳ Waiting for incoming emails... Polling every 3s. Send an email to the address above!
       </div>
     `;
     return;
   }
 
-  container.innerHTML = state.tempMessages.map((item, msgIdx) => {
-    const linksHtml = (item.links || []).map((link, linkIdx) => `
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; background: rgba(0,0,0,0.35); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.25);">
-        <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" style="font-family: var(--font-mono); font-size: 0.76rem; color: #34d399; word-break: break-all; flex: 1; min-width: 200px; text-decoration: underline;">
-          ${escapeHtml(link)}
-        </a>
-        <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
-          <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-accent" style="padding: 0.22rem 0.55rem; font-size: 0.72rem;">🔗 Open & Verify ↗</a>
-          <button class="btn btn-sm btn-outline" onclick="copyMessageLink(${msgIdx}, ${linkIdx})" style="padding: 0.22rem 0.55rem; font-size: 0.72rem;">📋 Copy</button>
-          <button class="btn btn-sm btn-primary" onclick="sendMessageLinkToStation(${msgIdx}, ${linkIdx})" style="padding: 0.22rem 0.55rem; font-size: 0.72rem;">⚡ Send to Bar</button>
-        </div>
+  container.innerHTML = state.tempMessages.map(item => `
+    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.35rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 700; color: #f8fafc; font-size: 0.85rem;">${escapeHtml(item.from)}</span>
+        <span style="font-size: 0.72rem; color: #94a3b8;">${item.time}</span>
       </div>
-    `).join('');
-
-    const bodyPreview = item.textBody
-      ? renderSafeTextWithLinks(item.textBody)
-      : (item.htmlBody ? '<em style="color: #94a3b8;">(HTML-only email — expand Formatted HTML view below)</em>' : '<em style="color: #64748b;">(Empty message body)</em>');
-
-    const htmlFrame = item.htmlBody
-      ? `
-        <details style="margin-top: 0.4rem;">
-          <summary style="cursor: pointer; font-size: 0.75rem; color: #93c5fd;">🌐 View Formatted HTML Email</summary>
-          <iframe sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${escapeHtml(item.htmlBody)}" style="width: 100%; height: 220px; border: 1px solid var(--border-color); border-radius: 6px; background: white; margin-top: 0.35rem;"></iframe>
-        </details>
-      `
-      : '';
-
-    return `
-      <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <div>
-            <span style="font-weight: 700; color: #f8fafc; font-size: 0.88rem;">From: ${escapeHtml(item.from)}</span>
-            <div style="font-size: 0.85rem; color: #e2e8f0; font-weight: 600; margin-top: 2px;">${escapeHtml(item.subject)}</div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 0.45rem;">
-            ${item.otp ? `<button class="btn btn-sm btn-outline" onclick="copyMessageOtp(${msgIdx})" style="padding: 0.18rem 0.5rem; font-size: 0.72rem; border-color: #f59e0b; color: #fbbf24;">🔑 OTP: ${escapeHtml(item.otp)}</button>` : ''}
-            <span style="font-size: 0.72rem; color: #94a3b8;">${escapeHtml(item.time)}</span>
-          </div>
+      <div style="font-size: 0.8rem; color: #cbd5e1;">${escapeHtml(item.subject)}</div>
+      ${item.links && item.links.length > 0 ? `
+        <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 0.4rem 0.6rem; border-radius: 6px; margin-top: 0.25rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.72rem; color: #34d399; overflow: hidden; text-overflow: ellipsis; max-width: 380px;">${escapeHtml(item.links[0])}</span>
+          <button class="btn btn-sm btn-primary" onclick="autoIngestCapturedLink('${escapeHtml(item.links[0])}', 'In-App Mailbox')" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;">⚡ Copy & Verify</button>
         </div>
-
-        ${linksHtml || '<span style="font-size: 0.75rem; color: #94a3b8;">No dedicated verification link detected — check clickable links in the message body below.</span>'}
-
-        <div style="background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.65rem 0.8rem; font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; max-height: 220px; overflow-y: auto;">
-          ${bodyPreview}
-        </div>
-        ${htmlFrame}
-      </div>
-    `;
-  }).join('');
+      ` : '<span style="font-size: 0.72rem; color: #94a3b8;">No link detected in this email</span>'}
+    </div>
+  `).join('');
 }
 
 /* ========================================================
@@ -1190,8 +796,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   } catch (e) {}
 
-  // Initialize live mailbox (restores saved mailboxes or creates first one)
-  initLiveMailbox(false);
+  // Initialize live mailbox
+  initLiveMailbox();
 
   // Initial captured log render
   renderCapturedLog();
