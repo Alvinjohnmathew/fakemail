@@ -10,21 +10,18 @@
  * - Personal Account Submission (Alvin's legitimate App & Video)
  */
 
-const SLOT_COUNT = 10;
-const SUBMITTED_URLS_STORAGE_KEY = 'embarko_submitted_app_urls_v1';
-const BASE_ALIAS_STORAGE_KEY = 'fakemail_base_alias_email_v1';
 const MAILBOXES_STORAGE_KEY = 'fakemail_mailboxes_v1';
 const TEMP_MAIL_PROVIDERS = ['https://api.mail.tm', 'https://api.mail.gw'];
 
 const state = {
   refCode: 'ALVIND93',
+  appUrl: 'https://darsana.embarko.app',
+  postUrl: 'https://youtube.com/shorts/q72DhhQmgUQ?si=1WnTwlC0GlTTJbWS',
   soundAlerts: true,
   autoVerifyIncoming: true,
   clipboardMonitoring: true,
   lastCapturedText: '',
   capturedLinksLog: [],
-  submittedAppUrls: new Set(),
-  generatedAliases: [],
   // Temp Mailbox state
   mailboxes: [],
   availableDomains: [],
@@ -258,13 +255,6 @@ async function autoIngestCapturedLink(link, source = 'Clipboard') {
     }
   }
 
-  if (source.toLowerCase().includes('mailbox') && state.tempEmail) {
-    const emailInput = document.getElementById(`slotEmail_${targetSlot}`);
-    if (emailInput && !emailInput.value.trim()) {
-      emailInput.value = state.tempEmail;
-    }
-  }
-
   // Ensure clean link is in clipboard
   try {
     await navigator.clipboard.writeText(link);
@@ -450,27 +440,11 @@ function autoDistributeLinks() {
 }
 
 function clearAllSlots() {
-  for (let i = 1; i <= SLOT_COUNT; i++) {
-    const fields = [
-      `slotInput_${i}`,
-      `slotName_${i}`,
-      `slotEmail_${i}`,
-      `slotPhone_${i}`,
-      `slotAppUrl_${i}`,
-      `slotPostUrl_${i}`
-    ];
-    for (const id of fields) {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    }
-    const appInput = document.getElementById(`slotAppUrl_${i}`);
-    if (appInput) appInput.style.borderColor = '';
-
+  for (let i = 1; i <= 10; i++) {
+    const input = document.getElementById(`slotInput_${i}`);
     const statusEl = document.getElementById(`slotStatus_${i}`);
+    if (input) input.value = '';
     if (statusEl) statusEl.innerHTML = '';
-
-    const submitStatusEl = document.getElementById(`slotSubmitStatus_${i}`);
-    if (submitStatusEl) submitStatusEl.innerHTML = '';
   }
   showToast('Cleared all 10 slots', 'info');
 }
@@ -1128,404 +1102,57 @@ async function pollImapStatus() {
 }
 
 /* ========================================================
-   MAIN EMAIL ALIAS GENERATOR & PER-SLOT UNIQUE LIVE APP SUBMISSION
+   SUBMIT PERSONAL ACCOUNT (ALVIN'S MAIN ACCOUNT)
 ======================================================== */
-function generateAliasesFromMainEmail() {
-  const emailInput = document.getElementById('mainAliasBaseEmail');
-  const tagInput = document.getElementById('mainAliasTag');
-  const rawEmail = emailInput?.value?.trim().toLowerCase() || '';
+async function submitPersonalAccount() {
+  const name = document.getElementById('personalName')?.value?.trim();
+  const email = document.getElementById('personalEmail')?.value?.trim();
+  const phone = document.getElementById('personalPhone')?.value?.trim();
+  const appUrl = (document.getElementById('inputAppUrl')?.value || state.appUrl).trim();
+  const postUrl = (document.getElementById('inputPostUrl')?.value || state.postUrl).trim();
 
-  const atIndex = rawEmail.indexOf('@');
-  if (!rawEmail || atIndex <= 0 || atIndex === rawEmail.length - 1 || !rawEmail.slice(atIndex + 1).includes('.')) {
-    showToast('Please enter a valid main email address (e.g. yourname@gmail.com)', 'warning');
-    if (emailInput) emailInput.focus();
-    return [];
-  }
-
-  try {
-    localStorage.setItem(BASE_ALIAS_STORAGE_KEY, rawEmail);
-  } catch (e) {}
-
-  const imapUserEl = document.getElementById('imapUser');
-  if (imapUserEl && !imapUserEl.value.trim()) {
-    imapUserEl.value = rawEmail;
-  }
-
-  const localPart = rawEmail.slice(0, atIndex).split('+')[0];
-  const domain = rawEmail.slice(atIndex + 1);
-  const rawTag = (tagInput?.value?.trim().toLowerCase() || 'reg').replace(/[^a-z0-9_-]/g, '') || 'reg';
-  const batchId = getRandomString(3);
-
-  const aliases = [];
-  for (let i = 1; i <= SLOT_COUNT; i++) {
-    const alias = `${localPart}+${rawTag}${batchId}_${i}@${domain}`;
-    aliases.push(alias);
-    const slotEmailEl = document.getElementById(`slotEmail_${i}`);
-    if (slotEmailEl) slotEmailEl.value = alias;
-  }
-
-  state.generatedAliases = aliases;
-  renderGeneratedAliases();
-  showToast(`Generated ${aliases.length} alias emails from ${rawEmail} into Slots #1-#10!`, 'success');
-  return aliases;
-}
-
-function copyGeneratedAliasByIndex(idx) {
-  const alias = state.generatedAliases[idx];
-  if (alias) copyToClipboard(alias, `Slot #${idx + 1} Email`);
-}
-
-function copyAllGeneratedAliases() {
-  if (!state.generatedAliases || state.generatedAliases.length === 0) {
-    showToast('Generate alias emails first!', 'warning');
-    return;
-  }
-  copyToClipboard(state.generatedAliases.join('\n'), 'All 10 Alias Emails');
-}
-
-function renderGeneratedAliases() {
-  const box = document.getElementById('generatedAliasesBox');
-  if (!box) return;
-  if (!state.generatedAliases || state.generatedAliases.length === 0) {
-    box.style.display = 'none';
-    box.innerHTML = '';
+  if (!name || !email || !phone) {
+    showToast('Please fill Name, Email, and Mobile Number', 'warning');
     return;
   }
 
-  box.style.display = 'flex';
-  box.innerHTML = state.generatedAliases.map((alias, idx) => `
-    <button onclick="copyGeneratedAliasByIndex(${idx})" title="Click to copy alias" style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.25rem 0.55rem; border-radius: 9999px; cursor: pointer;">
-      #${idx + 1}: ${escapeHtml(alias)} 📋
-    </button>
-  `).join('');
-}
-
-function renderVerificationSlots() {
-  const container = document.getElementById('verificationSlotsContainer');
-  if (!container) return;
-
-  const cards = [];
-  for (let i = 1; i <= SLOT_COUNT; i++) {
-    cards.push(`
-      <div style="background: rgba(30, 41, 59, 0.45); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.75rem 0.9rem; display: flex; flex-direction: column; gap: 0.6rem;">
-        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-          <div style="background: #3b82f6; color: white; font-weight: 800; font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 6px;">#${i}</div>
-          <input type="text" id="slotInput_${i}" class="input-text" placeholder="Paste Verification Link #${i} (https://embarko.ai/challenge/verify?code=...)" style="flex: 1; min-width: 240px;">
-          <div id="slotStatus_${i}" style="min-width: 150px; font-size: 0.8rem;"></div>
-          <button class="btn btn-sm btn-outline" id="slotBtn_${i}" onclick="verifySlot(${i})">⚡ Verify</button>
-        </div>
-
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.5rem; align-items: center; padding-top: 0.5rem; border-top: 1px solid rgba(255, 255, 255, 0.06);">
-          <input type="text" id="slotName_${i}" class="input-text" placeholder="Name #${i}" style="font-size: 0.8rem; padding: 0.4rem 0.65rem;">
-          <input type="email" id="slotEmail_${i}" class="input-text" placeholder="Alias / Registered Email #${i}" style="font-size: 0.8rem; padding: 0.4rem 0.65rem;">
-          <input type="tel" id="slotPhone_${i}" class="input-text" placeholder="Phone #${i}" style="font-size: 0.8rem; padding: 0.4rem 0.65rem;">
-          <input type="url" id="slotAppUrl_${i}" class="input-text" placeholder="Unique Live App URL (https://...)" oninput="validateUniqueAppUrlInput(${i})" style="font-size: 0.8rem; padding: 0.4rem 0.65rem;">
-          <input type="url" id="slotPostUrl_${i}" class="input-text" placeholder="Post / Video URL (optional)" style="font-size: 0.8rem; padding: 0.4rem 0.65rem;">
-          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-sm btn-accent" id="slotSubmitBtn_${i}" onclick="submitSlotApp(${i})">📤 Submit App</button>
-            <div id="slotSubmitStatus_${i}" style="font-size: 0.78rem; color: #94a3b8;"></div>
-          </div>
-        </div>
-      </div>
-    `);
-  }
-  container.innerHTML = cards.join('');
-}
-
-function loadSubmittedAppUrls() {
-  try {
-    const raw = localStorage.getItem(SUBMITTED_URLS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        state.submittedAppUrls = new Set(parsed.filter(Boolean));
-      }
-    }
-  } catch (e) {}
-  updateSubmittedHistoryBadge();
-}
-
-function saveSubmittedAppUrl(normalizedUrl) {
-  state.submittedAppUrls.add(normalizedUrl);
-  try {
-    localStorage.setItem(SUBMITTED_URLS_STORAGE_KEY, JSON.stringify([...state.submittedAppUrls]));
-  } catch (e) {}
-  updateSubmittedHistoryBadge();
-}
-
-function updateSubmittedHistoryBadge() {
-  const countEl = document.getElementById('submittedHistoryCount');
-  if (countEl) countEl.textContent = String(state.submittedAppUrls.size);
-}
-
-function clearSubmittedUrlHistory() {
-  state.submittedAppUrls.clear();
-  try {
-    localStorage.removeItem(SUBMITTED_URLS_STORAGE_KEY);
-  } catch (e) {}
-  updateSubmittedHistoryBadge();
-  revalidateAllAppUrlInputs();
-  showToast('Cleared saved submitted URL history', 'info');
-}
-
-function normalizeHttpUrl(rawUrl) {
-  if (!rawUrl) return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
-      return null;
-    }
-    const cleanPath = parsed.pathname.replace(/\/+$/, '');
-    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${cleanPath}${parsed.search}${parsed.hash}`;
-  } catch (e) {
-    return null;
-  }
-}
-
-function getAppUrlInputElement(slotKey) {
-  return slotKey === 'personal'
-    ? document.getElementById('inputAppUrl')
-    : document.getElementById(`slotAppUrl_${slotKey}`);
-}
-
-function getSubmitStatusElement(slotKey) {
-  return slotKey === 'personal'
-    ? document.getElementById('personalSubmitStatus')
-    : document.getElementById(`slotSubmitStatus_${slotKey}`);
-}
-
-function findDuplicateAppUrl(normalizedUrl, currentSlotKey = null) {
-  if (state.submittedAppUrls.has(normalizedUrl)) {
-    return { duplicate: true, reason: 'Already submitted previously' };
-  }
-
-  const keys = ['personal'];
-  for (let i = 1; i <= SLOT_COUNT; i++) keys.push(i);
-
-  for (const key of keys) {
-    if (String(key) === String(currentSlotKey)) continue;
-    const otherInput = getAppUrlInputElement(key);
-    if (!otherInput || !otherInput.value.trim()) continue;
-    const otherNormalized = normalizeHttpUrl(otherInput.value);
-    if (otherNormalized && otherNormalized === normalizedUrl) {
-      const targetName = key === 'personal' ? 'Personal Entry' : `Slot #${key}`;
-      return { duplicate: true, reason: `Duplicate of ${targetName}` };
-    }
-  }
-
-  return { duplicate: false };
-}
-
-function validateUniqueAppUrlInput(slotKey, cascade = true) {
-  const input = getAppUrlInputElement(slotKey);
-  const statusEl = getSubmitStatusElement(slotKey);
-  if (!input) return { valid: false, reason: 'Missing input' };
-
-  const raw = input.value.trim();
-  if (!raw) {
-    input.style.borderColor = '';
-    if (statusEl && statusEl.dataset.state === 'validation') {
-      statusEl.innerHTML = '';
-      delete statusEl.dataset.state;
-    }
-    if (cascade) revalidateAllAppUrlInputs(slotKey);
-    return { valid: false, reason: 'Live App URL is required' };
-  }
-
-  const normalized = normalizeHttpUrl(raw);
-  if (!normalized) {
-    input.style.borderColor = '#ef4444';
-    if (statusEl) {
-      statusEl.dataset.state = 'validation';
-      statusEl.innerHTML = `<span style="color: #f87171;">⚠️ Enter a valid http(s) URL</span>`;
-    }
-    if (cascade) revalidateAllAppUrlInputs(slotKey);
-    return { valid: false, reason: 'Enter a valid http(s) Live App URL' };
-  }
-
-  const dup = findDuplicateAppUrl(normalized, slotKey);
-  if (dup.duplicate) {
-    input.style.borderColor = '#ef4444';
-    if (statusEl) {
-      statusEl.dataset.state = 'validation';
-      statusEl.innerHTML = `<span style="color: #f87171;">❌ ${escapeHtml(dup.reason)}</span>`;
-    }
-    if (cascade) revalidateAllAppUrlInputs(slotKey);
-    return { valid: false, reason: `${dup.reason} — each registration requires a unique Live App URL` };
-  }
-
-  input.style.borderColor = '#10b981';
-  if (statusEl && statusEl.dataset.state === 'validation') {
-    statusEl.innerHTML = `<span style="color: #34d399;">✓ Unique URL</span>`;
-  }
-  if (cascade) revalidateAllAppUrlInputs(slotKey);
-  return { valid: true, normalized };
-}
-
-function revalidateAllAppUrlInputs(skipKey = null) {
-  const keys = ['personal'];
-  for (let i = 1; i <= SLOT_COUNT; i++) keys.push(i);
-  for (const key of keys) {
-    if (String(key) === String(skipKey)) continue;
-    validateUniqueAppUrlInput(key, false);
-  }
-}
-
-function formatPhone(phone) {
-  const trimmed = (phone || '').trim();
-  if (trimmed.startsWith('+')) return trimmed;
-  return trimmed.length === 10 ? `+91${trimmed}` : trimmed;
-}
-
-async function submitChallengeEntry({ name, email, phone, appUrl, postUrl, slotKey, statusEl, buttonEl, label }) {
-  if (!name || !email || !phone || !appUrl) {
-    const msg = `${label}: Name, Email, Phone, and Live App URL are required`;
-    if (statusEl) {
-      delete statusEl.dataset.state;
-      statusEl.innerHTML = `<span style="color: #f87171;">⚠️ Missing required fields</span>`;
-    }
-    showToast(msg, 'warning');
-    return false;
-  }
-
-  const check = validateUniqueAppUrlInput(slotKey, false);
-  if (!check.valid) {
-    if (statusEl) {
-      delete statusEl.dataset.state;
-      statusEl.innerHTML = `<span style="color: #f87171;">❌ ${escapeHtml(check.reason)}</span>`;
-    }
-    showToast(`${label}: ${check.reason}`, 'warning');
-    return false;
-  }
-
-  const cleanPostUrl = (postUrl || '').trim();
-  if (cleanPostUrl && !normalizeHttpUrl(cleanPostUrl)) {
-    if (statusEl) {
-      delete statusEl.dataset.state;
-      statusEl.innerHTML = `<span style="color: #f87171;">⚠️ Invalid Post/Video URL</span>`;
-    }
-    showToast(`${label}: Post / Video URL must be a valid http(s) URL`, 'warning');
-    return false;
-  }
-
-  if (statusEl) {
-    delete statusEl.dataset.state;
-    statusEl.innerHTML = `<span style="color: #60a5fa;">⏳ Submitting...</span>`;
-  }
-  if (buttonEl) buttonEl.disabled = true;
+  showToast('Submitting your personal entry to Embarko...', 'info');
 
   try {
+    const formattedPhone = phone.startsWith('+91') ? phone : (phone.length === 10 ? `+91${phone}` : phone);
     const res = await safeFetch('https://embarko.ai/api/challenge/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name,
-        email,
-        phone: formatPhone(phone),
-        appUrl: appUrl.trim(),
-        postUrls: cleanPostUrl ? [cleanPostUrl] : []
+        name: name,
+        email: email,
+        phone: formattedPhone,
+        appUrl: appUrl,
+        postUrls: [postUrl]
       })
     });
 
     const data = await res.json();
     if (res.ok && data.ok) {
-      saveSubmittedAppUrl(check.normalized);
-      revalidateAllAppUrlInputs(slotKey);
+      showToast('🎉 SUCCESS! Your personal App is now LIVE & SUBMITTED!', 'success');
       playChime();
-      showToast(`🎉 ${label}: Live App submitted!`, 'success');
-
-      if (statusEl) {
-        if (slotKey === 'personal') {
-          statusEl.innerHTML = `
-            <div style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); padding: 0.75rem; border-radius: 8px; color: #34d399; font-size: 0.85rem; margin-top: 0.5rem;">
-              ✅ <strong>Personal Submission Complete!</strong><br>
-              App: <code>${escapeHtml(appUrl.trim())}</code><br>
-              ${cleanPostUrl ? `Video: <code>${escapeHtml(cleanPostUrl)}</code><br>` : ''}
-              Your entry is submitted!
-            </div>
-          `;
-        } else {
-          statusEl.innerHTML = `<span style="color: #34d399; font-weight: 700;">✅ Submitted Live</span>`;
-        }
+      const statusDiv = document.getElementById('personalSubmitStatus');
+      if (statusDiv) {
+        statusDiv.innerHTML = `
+          <div style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); padding: 0.75rem; border-radius: 8px; color: #34d399; font-size: 0.85rem; margin-top: 0.5rem;">
+            ✅ <strong>Personal Submission Complete!</strong><br>
+            App: <code>${appUrl}</code><br>
+            Video: <code>${postUrl}</code><br>
+            Your account is now fully live and eligible for prizes!
+          </div>
+        `;
       }
-      return true;
+    } else {
+      showToast(data.error || 'Submission check failed. Ensure details match registration.', 'warning');
     }
-
-    const err = data.error || 'Submission failed. Ensure details match registration.';
-    if (statusEl) {
-      statusEl.innerHTML = `<span style="color: #f87171;">❌ ${escapeHtml(err)}</span>`;
-    }
-    showToast(`${label}: ${err}`, 'warning');
-    return false;
   } catch (e) {
-    if (statusEl) {
-      statusEl.innerHTML = `<span style="color: #f87171;">❌ ${escapeHtml(e.message)}</span>`;
-    }
-    showToast(`${label}: ${e.message}`, 'warning');
-    return false;
-  } finally {
-    if (buttonEl) buttonEl.disabled = false;
+    showToast(`Error: ${e.message}`, 'warning');
   }
-}
-
-async function submitSlotApp(index) {
-  return submitChallengeEntry({
-    name: document.getElementById(`slotName_${index}`)?.value?.trim(),
-    email: document.getElementById(`slotEmail_${index}`)?.value?.trim(),
-    phone: document.getElementById(`slotPhone_${index}`)?.value?.trim(),
-    appUrl: document.getElementById(`slotAppUrl_${index}`)?.value?.trim(),
-    postUrl: document.getElementById(`slotPostUrl_${index}`)?.value?.trim(),
-    slotKey: index,
-    statusEl: document.getElementById(`slotSubmitStatus_${index}`),
-    buttonEl: document.getElementById(`slotSubmitBtn_${index}`),
-    label: `Slot #${index}`
-  });
-}
-
-async function submitAllSlotApps() {
-  const masterBtn = document.getElementById('btnSubmitAllApps');
-  if (masterBtn) masterBtn.disabled = true;
-
-  let attempted = 0;
-  let succeeded = 0;
-
-  for (let i = 1; i <= SLOT_COUNT; i++) {
-    const hasAppUrl = document.getElementById(`slotAppUrl_${i}`)?.value?.trim();
-    const hasContact =
-      document.getElementById(`slotName_${i}`)?.value?.trim() ||
-      document.getElementById(`slotPhone_${i}`)?.value?.trim();
-
-    if (hasAppUrl || hasContact) {
-      attempted++;
-      const ok = await submitSlotApp(i);
-      if (ok) succeeded++;
-      await new Promise(r => setTimeout(r, 500));
-    }
-  }
-
-  if (attempted === 0) {
-    showToast('Fill at least one slot with Name, Email, Phone, and a unique Live App URL first.', 'warning');
-  } else {
-    showToast(`Submitted ${succeeded} of ${attempted} registration app(s).`, succeeded === attempted ? 'success' : 'warning');
-  }
-
-  if (masterBtn) masterBtn.disabled = false;
-}
-
-async function submitPersonalAccount() {
-  return submitChallengeEntry({
-    name: document.getElementById('personalName')?.value?.trim(),
-    email: document.getElementById('personalEmail')?.value?.trim(),
-    phone: document.getElementById('personalPhone')?.value?.trim(),
-    appUrl: document.getElementById('inputAppUrl')?.value?.trim(),
-    postUrl: document.getElementById('inputPostUrl')?.value?.trim(),
-    slotKey: 'personal',
-    statusEl: document.getElementById('personalSubmitStatus'),
-    buttonEl: document.getElementById('btnPersonalSubmit'),
-    label: 'Personal Entry'
-  });
 }
 
 // Tab switcher for Auto-Capture Hub
@@ -1551,25 +1178,17 @@ function switchCaptureTab(tabId) {
    INITIALIZATION
 ======================================================== */
 document.addEventListener('DOMContentLoaded', () => {
-  // Load saved credentials & base alias email
+  // Load saved credentials
   try {
     const savedUser = localStorage.getItem('alvin_imap_user');
     const savedHost = localStorage.getItem('alvin_imap_host');
-    const savedBaseAlias = localStorage.getItem(BASE_ALIAS_STORAGE_KEY);
     if (savedUser && document.getElementById('imapUser')) {
       document.getElementById('imapUser').value = savedUser;
     }
     if (savedHost && document.getElementById('imapHost')) {
       document.getElementById('imapHost').value = savedHost;
     }
-    if (savedBaseAlias && document.getElementById('mainAliasBaseEmail')) {
-      document.getElementById('mainAliasBaseEmail').value = savedBaseAlias;
-    }
   } catch (e) {}
-
-  // Render slots and load submitted URL history
-  renderVerificationSlots();
-  loadSubmittedAppUrls();
 
   // Initialize live mailbox (restores saved mailboxes or creates first one)
   initLiveMailbox(false);
