@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: fakemail
-    runtime: node
-    plan: free
-    buildCommand: echo "No dependencies to install"
-    startCommand: node server.js
-    healthCheckPath: /api/health
-    autoDeploy: true

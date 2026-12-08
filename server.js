@@ -584,11 +584,11 @@ function startServer(port) {
     console.log(`📨 Live Mail Monitor & IMAP Connector Active`);
     console.log(`========================================================\n`);
 
-    if (process.argv.includes('--open') && !process.env.RENDER && !process.env.CI) {
+    if (process.argv.includes('--open')) {
       const openCmd = process.platform === 'win32' ? `start http://localhost:${port}` :
                       process.platform === 'darwin' ? `open http://localhost:${port}` :
                       `xdg-open http://localhost:${port}`;
-      require('child_process').exec(openCmd, () => {});
+      require('child_process').exec(openCmd);
     }
   });
 
