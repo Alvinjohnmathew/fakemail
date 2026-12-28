@@ -11,6 +11,7 @@
  */
 
 const state = {
+  registrations: [],
   refCode: 'ALVIND93',
   appUrl: 'https://darsana.embarko.app',
   postUrl: 'https://youtube.com/shorts/q72DhhQmgUQ?si=1WnTwlC0GlTTJbWS',
@@ -761,6 +762,250 @@ async function submitPersonalAccount() {
   }
 }
 
+/* ========================================================
+   TEMPORARY REGISTRATION -> MAIL VERIFICATION -> UNIQUE APP LINK
+   Each registration: fresh mail.tm inbox (server-side) -> Embarko
+   register (referral credited) -> poll inbox & auto-verify mail ->
+   one-time app link submission bound to that registration.
+======================================================== */
+function regVal(id) {
+  return document.getElementById(id)?.value?.trim() || '';
+}
+
+function setRegStatus(msg) {
+  const el = document.getElementById('regStatus');
+  if (el) el.textContent = msg || '';
+  if (msg) showToast(msg, msg.startsWith('❌') ? 'warning' : 'info');
+}
+
+function registrationStatusBadge(status) {
+  const map = {
+    registered: ['⏳ Registered — awaiting mail verification', '#60a5fa'],
+    verified: ['✅ Mail verified — app link pending', '#34d399'],
+    deploying: ['🎨 Creating live app on Embarko…', '#fbbf24'],
+    submitted: ['🚀 Live app submitted', '#c4b5fd']
+  };
+  const [label, color] = map[status] || [escapeHtml(status || 'unknown'), '#94a3b8'];
+  return `<span style="font-size: 0.75rem; font-weight: 700; color: ${color};">${label}</span>`;
+}
+
+function renderRegistrations() {
+  const container = document.getElementById('registrationsList');
+  if (!container) return;
+  if (!state.registrations.length) {
+    container.innerHTML = `<div style="text-align: center; color: #64748b; font-size: 0.8rem; padding: 1rem;">No registrations yet. Enter your mail above and click “Create 10 Registrations”.</div>`;
+    return;
+  }
+  container.innerHTML = state.registrations.map(reg => {
+    const submitted = reg.status === 'submitted';
+    const verified = reg.status === 'verified' || submitted;
+    const slot = reg.slot != null ? `#${reg.slot}` : '';
+    const appLine = reg.appIdea ? ` &bull; App idea: <strong style="color:#f8fafc;">${escapeHtml(reg.appIdea)}</strong>` : '';
+    const pasteBox = !verified ? `
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="manualCode_${reg.id}" class="input-text" placeholder="Paste verification link/code from this mail (for your Gmail aliases)" style="flex:1; min-width:240px; font-size:0.78rem;">
+          <button class="btn btn-sm btn-outline" onclick="verifyRegistrationMail('${escapeHtml(reg.id)}', true)" style="font-size:0.72rem;">↗ Verify with pasted code</button>
+        </div>` : '';
+    return `
+    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <span style="font-family: var(--font-mono); font-size: 0.85rem; color: #60a5fa;">${slot ? `<span style="background:#8b5cf6;color:#fff;font-weight:800;font-size:0.7rem;padding:0.12rem 0.4rem;border-radius:4px;margin-right:0.4rem;">${slot}</span>` : ''}${escapeHtml(reg.email || '')}</span>
+        ${registrationStatusBadge(reg.status)}
+      </div>
+      <div style="font-size: 0.75rem; color: #94a3b8;">
+        ID <code>${escapeHtml(reg.id)}</code> &bull; Created ${escapeHtml(reg.createdAt || '')}
+        ${reg.referredBy ? ` &bull; Referred by <strong style="color: #34d399;">${escapeHtml(reg.referredBy)}</strong>` : ''}
+        ${reg.verifiedAt ? ` &bull; Verified ${escapeHtml(reg.verifiedAt)}` : ''}
+        ${appLine}
+        ${reg.error ? ` &bull; <span style="color: #f87171;">${escapeHtml(reg.error)}</span>` : ''}
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+        <button class="btn btn-sm btn-outline" onclick="copyToClipboard('${escapeHtml(reg.email)}', 'Registration email')" style="font-size: 0.72rem;">📋 Copy email</button>
+        ${reg.status === 'registered' ? `<button class="btn btn-sm btn-primary" onclick="verifyRegistrationMail('${escapeHtml(reg.id)}')" style="font-size: 0.72rem;">📬 Verify mail now</button>` : ''}
+        ${verified && !submitted ? `<button class="btn btn-sm btn-accent" onclick="submitRegistrationApp('${escapeHtml(reg.id)}')" style="font-size: 0.72rem;">🎨 Create live app &amp; submit link</button>` : ''}
+        ${submitted ? `<span style="font-size: 0.75rem; color: #c4b5fd;">App: <a href="${escapeHtml(reg.appUrl || '#')}" target="_blank" rel="noopener" style="color:#93c5fd;"><code>${escapeHtml(reg.appUrl || '')}</code></a> (submitted ${escapeHtml(reg.appSubmittedAt || '')})</span>` : ''}
+      </div>
+      ${pasteBox}
+    </div>`;
+  }).join('');
+}
+
+async function loadRegistrations() {
+  try {
+    const res = await fetch('/api/registrations');
+    const data = await res.json();
+    if (data.ok) {
+      state.registrations = data.registrations || [];
+      renderRegistrations();
+    }
+  } catch (e) { /* server may be offline when opened as file:// */ }
+}
+
+function upsertRegistration(reg) {
+  if (!reg || !reg.id) return;
+  const i = state.registrations.findIndex(r => r.id === reg.id);
+  if (i >= 0) state.registrations[i] = reg; else state.registrations.unshift(reg);
+  renderRegistrations();
+}
+
+function getBaseEmail() {
+  return regVal('baseGmailInput');
+}
+
+async function createBatchRegistrations() {
+  const email = getBaseEmail();
+  const count = Math.max(1, Math.min(10, parseInt(regVal('regCount') || '10', 10) || 10));
+  const refCode = regVal('regRefCode') || state.refCode;
+  const inboxToken = (email && /@mail\.tm$/i.test(email)) ? (state.tempToken || '') : '';
+
+  const btn = document.getElementById('btnBatchCreate');
+  if (btn) btn.disabled = true;
+  setRegStatus(email ? `Creating ${count} auto-filled registrations from ${email}…` : `Creating ${count} registrations on a fresh temporary inbox…`);
+  try {
+    const res = await fetch('/api/registrations/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, count, refCode, inboxToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data.registrations && data.registrations.length) {
+      // Server returns oldest-first; prepend as a block so slot #1 stays on top.
+      const existingIds = new Set(state.registrations.map(r => r.id));
+      const fresh = data.registrations.filter(r => !existingIds.has(r.id));
+      state.registrations = fresh.concat(state.registrations);
+      renderRegistrations();
+    }
+    if (!res.ok || !data.ok) {
+      const firstError = (data.results && data.results.find(r => !r.ok))?.error || data.error;
+      setRegStatus(`❌ ${firstError || 'Batch creation failed.'}`);
+      return;
+    }
+    setRegStatus(`✅ Created ${data.created} of ${data.count} registrations (${data.mode === 'temp' ? 'temporary inbox' : 'aliases of your mail'}). Names, mobiles, colleges auto-filled.`);
+    playChime();
+
+    if (document.getElementById('toggleRegAutoVerify')?.checked) {
+      await verifyAllRegistrations();
+    }
+  } catch (err) {
+    setRegStatus(`❌ Could not create registrations: ${err.message}. Start the server with npm start (this panel needs the local server, not file://).`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function createSingleRegistration() {
+  const email = getBaseEmail();
+  const refCode = regVal('regRefCode') || state.refCode;
+  const inboxToken = (email && /@mail\.tm$/i.test(email)) ? (state.tempToken || '') : '';
+  setRegStatus('Creating one auto-filled registration…');
+  try {
+    const res = await fetch('/api/registrations/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, count: 1, refCode, inboxToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    const reg = data.registrations && data.registrations[0];
+    if (reg) upsertRegistration(reg);
+    if (!res.ok || !data.ok) {
+      const firstError = (data.results && data.results.find(r => !r.ok))?.error || data.error;
+      setRegStatus(`❌ ${firstError || 'Registration failed.'}`);
+      return;
+    }
+    setRegStatus(`✅ Registered ${reg.email} (details auto-filled).`);
+    playChime();
+    if (document.getElementById('toggleRegAutoVerify')?.checked && reg) {
+      await verifyRegistrationMail(reg.id);
+    }
+  } catch (err) {
+    setRegStatus(`❌ Could not create registration: ${err.message}. Start the server with npm start.`);
+  }
+}
+
+async function createTempRegistration() {
+  return createSingleRegistration();
+}
+
+async function verifyRegistrationMail(id, useManual = false) {
+  const manualEl = document.getElementById(`manualCode_${id}`);
+  const manual = useManual && manualEl ? manualEl.value.trim() : '';
+  setRegStatus(manual ? 'Verifying with your pasted code…' : '📬 Polling the inbox for the verification email (temp mail auto-reads; for your own mail paste the code)…');
+  try {
+    const res = await fetch(`/api/registrations/${encodeURIComponent(id)}/verify-mail`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(manual ? { code: manual } : {})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data.registration) upsertRegistration(data.registration);
+    if (!res.ok || !data.ok) {
+      setRegStatus(`❌ ${data.error || 'Mail verification failed.'}`);
+      return false;
+    }
+    setRegStatus('✅ Mail verified for this registration!');
+    playChime();
+    if (document.getElementById('toggleRegAutoSubmitApp')?.checked) {
+      return await submitRegistrationApp(id);
+    }
+    return true;
+  } catch (err) {
+    setRegStatus(`❌ Verify-mail error: ${err.message}`);
+    return false;
+  }
+}
+
+async function verifyAllRegistrations() {
+  const pending = state.registrations.filter(r => r.status === 'registered');
+  if (!pending.length) { setRegStatus('No registrations awaiting mail verification.'); return; }
+  setRegStatus(`Verifying ${pending.length} registration mail(s)…`);
+  let okCount = 0;
+  for (const reg of pending) {
+    if (await verifyRegistrationMail(reg.id)) okCount++;
+  }
+  setRegStatus(`📬 Mail verification sweep done: ${okCount} of ${pending.length} verified.`);
+  if (document.getElementById('toggleRegAutoSubmitApp')?.checked) {
+    await submitAllRegistrationApps();
+  }
+}
+
+async function submitRegistrationApp(id) {
+  const postUrl = regVal('regPostUrl') || state.postUrl;
+  setRegStatus('🎨 Building a new app and putting it live on Embarko for this registration…');
+  try {
+    const res = await fetch(`/api/registrations/${encodeURIComponent(id)}/submit-app`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postUrl })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data.registration) upsertRegistration(data.registration);
+    if (!res.ok || !data.ok) {
+      const deployedNote = data.deployedAppUrl ? ` (Live app deployed but not submitted: ${data.deployedAppUrl})` : '';
+      setRegStatus(`❌ ${data.error || 'App creation/submission failed.'}${deployedNote}`);
+      return false;
+    }
+    setRegStatus(`🚀 Live app created & submitted for this registration: ${data.appUrl || ''}`);
+    playChime();
+    return true;
+  } catch (err) {
+    setRegStatus(`❌ App error: ${err.message}`);
+    return false;
+  }
+}
+
+async function submitAllRegistrationApps() {
+  const ready = state.registrations.filter(r => r.status === 'verified');
+  if (!ready.length) { setRegStatus('No mail-verified registrations yet — verify mail first, then create their live apps.'); return; }
+  setRegStatus(`🚀 Creating a different live app for each of ${ready.length} verified registration(s)…`);
+  let okCount = 0;
+  for (const reg of ready) {
+    if (await submitRegistrationApp(reg.id)) okCount++;
+    await new Promise(r => setTimeout(r, 800));
+  }
+  setRegStatus(`🎉 Done: created & submitted live apps for ${okCount} of ${ready.length} registrations. Each has a different *.embarko.app link.`);
+  playChime();
+}
+
 // Tab switcher for Auto-Capture Hub
 function switchCaptureTab(tabId) {
   document.querySelectorAll('.capture-tab-content').forEach(el => el.style.display = 'none');
@@ -801,4 +1046,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initial captured log render
   renderCapturedLog();
+
+  // Load temporary registrations from the server (if running via server.js)
+  loadRegistrations();
+
+  // Restore the user's mail in the batch panel
+  try {
+    const savedMail = localStorage.getItem('alvin_base_gmail');
+    if (savedMail && document.getElementById('baseGmailInput')) {
+      document.getElementById('baseGmailInput').value = savedMail;
+    }
+    const mailInput = document.getElementById('baseGmailInput');
+    if (mailInput) {
+      mailInput.addEventListener('change', () => {
+        try { localStorage.setItem('alvin_base_gmail', mailInput.value.trim()); } catch (e) {}
+      });
+    }
+  } catch (e) {}
 });
